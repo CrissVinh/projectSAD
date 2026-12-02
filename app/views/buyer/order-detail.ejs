@@ -1,0 +1,63 @@
+<a href="/orders" class="small">‹ Đơn hàng của tôi</a>
+<div class="d-flex flex-wrap justify-content-between align-items-center mt-2 mb-3">
+  <h1 class="h4 mb-0">Đơn hàng <%= order.code %></h1>
+  <div><%- include('../_partials/order-status', { s: order.status }) %></div>
+</div>
+
+<%
+  const steps = ['pending', 'confirmed', 'shipping', 'delivered'];
+  const current = steps.indexOf(order.status);
+%>
+<% if (order.status !== 'cancelled') { %>
+  <div class="t7-box mb-3">
+    <div class="t7-steps">
+      <% steps.forEach((s, i) => { %>
+        <div class="t7-step-item <%= i <= current ? 'done' : '' %>">
+          <div class="t7-step-dot"><i class="bi <%= i <= current ? 'bi-check' : 'bi-circle' %>"></i></div>
+          <div class="small"><%= ORDER_STATUS[s].label %></div>
+        </div>
+      <% }) %>
+    </div>
+  </div>
+<% } %>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="t7-box">
+      <div class="small text-muted mb-2"><i class="bi bi-shop me-1"></i><%= order.shop ? order.shop.name : '' %> · Đặt lúc <%= formatDate(order.createdAt) %></div>
+      <% order.items.forEach(i => { %>
+        <div class="d-flex gap-3 align-items-center py-2 border-top">
+          <img src="<%= i.image ? '/uploads/' + i.image : '/img/no-image.svg' %>" class="t7-thumb-sm" alt="">
+          <div class="flex-grow-1">
+            <% if (i.product) { %><a href="/products/<%= i.product %>"><%= i.name %></a><% } else { %><%= i.name %><% } %>
+            <div class="small text-muted"><%= formatVND(i.price) %> × <%= i.quantity %></div>
+          </div>
+          <div class="fw-semibold"><%= formatVND(i.price * i.quantity) %></div>
+        </div>
+      <% }) %>
+      <div class="text-end border-top pt-2 fs-5">Tổng cộng: <strong class="text-danger"><%= formatVND(order.totalAmount) %></strong></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="t7-box mb-3 small">
+      <h2 class="h6">Giao đến</h2>
+      <div class="fw-semibold"><%= order.shippingAddress.fullName %></div>
+      <div><%= order.shippingAddress.phone %></div>
+      <div><%= order.shippingAddress.address %></div>
+      <% if (order.note) { %><div class="mt-2 text-muted">Ghi chú: <%= order.note %></div><% } %>
+    </div>
+    <div class="t7-box small">
+      <h2 class="h6">Thanh toán</h2>
+      <div><%= PAYMENT_METHOD[order.paymentMethod] %></div>
+      <div class="<%= order.paymentStatus === 'paid' ? 'text-success' : 'text-muted' %>"><%= PAYMENT_STATUS[order.paymentStatus] %></div>
+      <% if (order.needsOnlinePayment) { %>
+        <a href="/payment/<%= order.paymentGroup %>" class="btn btn-t7 btn-sm w-100 mt-2">Thanh toán ngay</a>
+      <% } %>
+      <% if (order.canBuyerCancel) { %>
+        <form action="/orders/<%= order._id %>/cancel" method="post" class="mt-2" data-confirm="Bạn chắc chắn muốn hủy đơn hàng này?">
+          <button class="btn btn-outline-danger btn-sm w-100">Hủy đơn hàng</button>
+        </form>
+      <% } %>
+    </div>
+  </div>
+</div>

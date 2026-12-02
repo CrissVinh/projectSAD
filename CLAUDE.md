@@ -128,60 +128,58 @@ projectSAD/
 │   │   └── nginx.conf            # cấu hình load balancer
 │   └── mongo/
 │       └── init-replica.sh       # khởi tạo replica set rs0
-└── app/
+└── app/                          # 1 image Docker, chạy trên cả 5 web server
+    ├── models/                   # ███ M — MODEL: schema + TOÀN BỘ quy tắc nghiệp vụ
+    │   ├── User.js               #   register, authenticate, toggleLock, rememberShippingInfo
+    │   ├── Shop.js               #   getOrCreateForOwner
+    │   ├── Category.js           #   createUnique, removeIfEmpty, listWith...ProductCount
+    │   ├── Product.js            #   decrease/increaseStock, isVisibleTo, createForShop,
+    │   │                         #   updateDetails, removeOwned, toggleHidden
+    │   ├── Cart.js               #   loadForUser, addProduct, updateQuantity, groupByShop,
+    │   │                         #   summary, assertReadyForCheckout
+    │   └── Order.js              #   createFromCart, payGroup, cancelByBuyer,
+    │                             #   updateStatusBySeller, statsForShop
+    ├── views/                    # ███ V — VIEW: template EJS, chỉ hiển thị
+    │   ├── buyer/                #   home, product-list, product-detail, cart, checkout, payment, orders, order-detail
+    │   ├── seller/               #   dashboard, products, product-form, orders, order-detail
+    │   ├── admin/                #   users, products, categories
+    │   ├── auth/                 #   login, register
+    │   ├── _layouts/             #   main (người mua), seller, admin
+    │   ├── _partials/            #   head, header, footer, sidebar, flash, form-errors, product-card, pagination, order-status
+    │   └── _errors/              #   403, 404, 500
+    ├── controllers/              # ███ C — CONTROLLER: nhận request → gọi Model → render
+    │   ├── buyer/                #   homeController, productController, cartController, orderController
+    │   ├── seller/               #   dashboardController, productController, orderController
+    │   ├── admin/                #   userController, productController, categoryController
+    │   └── auth/                 #   authController
+    ├── routes/                   # URL → middleware → controller
+    │   ├── index.js
+    │   ├── buyer.routes.js
+    │   ├── seller.routes.js
+    │   ├── admin.routes.js
+    │   └── auth.routes.js
+    ├── core/                     # phụ trợ (không thuộc M/V/C)
+    │   ├── config/               #   env.js, db.js (replica set), session.js (connect-mongo)
+    │   ├── middlewares/          #   auth, locals, shop (loadMyShop), upload (multer), validate, errorHandler
+    │   ├── validators/index.js   #   luật express-validator cho từng form
+    │   └── utils/                #   format.js (VNĐ, slugify, backTo/isSafePath), errors.js (BusinessError),
+    │                             #   transaction.js (runInTransaction)
+    ├── database/seed.js          # dữ liệu mẫu (npm run seed / seed:reset)
+    ├── public/                   # css, js, ảnh tĩnh
+    ├── uploads/                  # mount Docker volume dùng chung (ảnh sản phẩm)
+    ├── app.js                    # tạo Express app, gắn middleware, routes
+    ├── server.js                 # kết nối DB rồi listen
     ├── Dockerfile
-    ├── package.json
-    ├── server.js                 # khởi động server (kết nối DB rồi listen)
-    ├── src/
-    │   ├── app.js                # tạo Express app, gắn middleware, routes
-    │   ├── seed.js               # tạo dữ liệu mẫu (npm run seed / seed:reset)
-    │   ├── config/               # db.js, session.js, env.js
-    │   ├── utils/format.js       # định dạng VNĐ, ngày, nhãn trạng thái, slugify
-    │   ├── models/               # MODEL — Mongoose schema + logic dữ liệu
-    │   │   ├── User.js
-    │   │   ├── Shop.js
-    │   │   ├── Category.js
-    │   │   ├── Product.js
-    │   │   ├── Cart.js
-    │   │   └── Order.js
-    │   ├── controllers/          # CONTROLLER — nhận request, gọi model, chọn view
-    │   │   ├── authController.js
-    │   │   ├── homeController.js
-    │   │   ├── productController.js
-    │   │   ├── cartController.js
-    │   │   ├── orderController.js
-    │   │   ├── seller/
-    │   │   │   ├── sellerProductController.js
-    │   │   │   └── sellerOrderController.js
-    │   │   └── admin/
-    │   │       ├── adminUserController.js
-    │   │       ├── adminProductController.js
-    │   │       └── adminCategoryController.js
-    │   ├── routes/               # định nghĩa URL → controller
-    │   │   ├── index.js
-    │   │   ├── auth.routes.js
-    │   │   ├── shop.routes.js    # route của người mua
-    │   │   ├── seller.routes.js
-    │   │   └── admin.routes.js
-    │   ├── middlewares/          # auth (loadUser/requireLogin/requireRole), locals, shop (loadMyShop),
-    │   │                         # upload (multer), validate, errorHandler
-    │   ├── validators/index.js   # luật express-validator cho từng form
-    │   └── views/                # VIEW — template EJS
-    │       ├── layouts/          # main.ejs, seller.ejs, admin.ejs
-    │       ├── partials/         # head, header, footer, sidebar, flash, form-errors, product-card, pagination, order-status
-    │       ├── auth/             # login, register
-    │       ├── shop/             # home, product-list, product-detail, cart, checkout, payment, orders, order-detail
-    │       ├── seller/           # dashboard, products, product-form, orders, order-detail
-    │       ├── admin/            # users, products, categories
-    │       └── errors/           # 403, 404, 500
-    ├── public/                   # css, js, images tĩnh
-    └── uploads/                  # mount Docker volume dùng chung (ảnh sản phẩm)
+    └── package.json
 ```
 
+Quy ước đặt tên: `views/<role>/` và `controllers/<role>/` dùng cùng tên vai trò (`buyer`, `seller`, `admin`, `auth`).
+Thư mục bắt đầu bằng `_` trong `views/` là phần dùng chung, không phải trang riêng.
+
 ### Quy tắc phân tầng MVC (bắt buộc)
-- **Model** (`src/models/`): chỉ gồm schema, validation dữ liệu, phương thức truy vấn hoặc nghiệp vụ gắn với dữ liệu (ví dụ `Product.decreaseStock()`). **Không** biết gì về `req`/`res`.
-- **View** (`src/views/`): chỉ hiển thị dữ liệu được truyền vào. **Không** truy vấn DB, **không** chứa logic nghiệp vụ.
-- **Controller** (`src/controllers/`): nhận `req`, validate, gọi Model, rồi `res.render(view, data)` hoặc `res.redirect`. Giữ controller mỏng.
+- **Model** (`models/`): schema, validation dữ liệu, truy vấn và **mọi quy tắc nghiệp vụ** (tồn kho, tách đơn theo shop, chuyển trạng thái, quyền sở hữu, transaction). Vi phạm nghiệp vụ thì ném `BusinessError` (`core/utils/errors.js`). **Không** biết gì về `req`/`res`/session/flash.
+- **View** (`views/`): chỉ hiển thị dữ liệu được truyền vào. **Không** truy vấn DB, **không** tự tính điều kiện nghiệp vụ: dùng thuộc tính của Model (ví dụ `order.canBuyerCancel`, `order.needsOnlinePayment`, `product.isAvailable`).
+- **Controller** (`controllers/`): đọc `req`, kiểm tra lỗi validate, gọi **một** hàm Model, bắt `BusinessError` để hiện thông báo (flash hoặc form), rồi `res.render` / `res.redirect`. Không viết transaction hay quy tắc nghiệp vụ ở đây.
 - **Routes** chỉ ánh xạ URL + middleware → controller, không chứa logic.
 - Phân quyền làm ở **middleware** (`requireLogin`, `requireRole('seller')`…), không rải `if role` khắp controller.
 - Seller chỉ được thao tác trên sản phẩm và đơn **của shop mình**. Luôn lọc theo `shopId` của user đang đăng nhập.

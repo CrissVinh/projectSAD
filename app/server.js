@@ -1,6 +1,6 @@
-const { port, serverName } = require('./src/config/env');
-const { connectDB } = require('./src/config/db');
-const createApp = require('./src/app');
+const { port, serverName } = require('./core/config/env');
+const { connectDB } = require('./core/config/db');
+const createApp = require('./app');
 
 (async () => {
   try {

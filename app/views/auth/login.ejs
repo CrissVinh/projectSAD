@@ -1,0 +1,20 @@
+<div class="t7-auth">
+  <a href="/" class="t7-logo t7-logo-dark d-block text-center mb-3 text-decoration-none">T7<span>shop</span></a>
+  <div class="t7-box">
+    <h1 class="h4 mb-3">Đăng nhập</h1>
+    <%- include('../_partials/form-errors') %>
+    <form action="/login" method="post" novalidate>
+      <div class="mb-3">
+        <label class="form-label fw-semibold" for="email">Email</label>
+        <input class="form-control" type="email" id="email" name="email" value="<%= old.email || '' %>" required autofocus>
+      </div>
+      <div class="mb-3">
+        <label class="form-label fw-semibold" for="password">Mật khẩu</label>
+        <input class="form-control" type="password" id="password" name="password" required>
+      </div>
+      <button class="btn btn-t7 w-100">Đăng nhập</button>
+    </form>
+  </div>
+  <div class="t7-divider"><span>Bạn mới biết đến T7shop?</span></div>
+  <a href="/register" class="btn btn-light border w-100">Tạo tài khoản T7shop</a>
+</div>

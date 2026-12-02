@@ -196,17 +196,18 @@ docker compose exec web1 npm run seed
 │   ├── nginx/nginx.conf      # cấu hình load balancer
 │   └── mongo/init-replica.sh # khởi tạo replica set rs0
 └── app/                      # ứng dụng Node.js (1 image dùng cho cả 5 web server)
-    ├── server.js
+    ├── models/               # M: MODEL, dữ liệu + quy tắc nghiệp vụ
+    ├── views/                # V: VIEW, template EJS
+    │   ├── buyer/  seller/  admin/  auth/
+    │   └── _layouts/  _partials/  _errors/   (phần dùng chung)
+    ├── controllers/          # C: CONTROLLER, nhận request, gọi model, trả view
+    │   └── buyer/  seller/  admin/  auth/
+    ├── routes/               # ánh xạ URL tới controller
+    ├── core/                 # phụ trợ: config, middlewares, validators, utils
+    ├── database/seed.js      # dữ liệu mẫu
     ├── public/               # CSS, JS, ảnh tĩnh
-    └── src/
-        ├── models/           # MODEL: Mongoose schema
-        ├── views/            # VIEW: template EJS
-        ├── controllers/      # CONTROLLER: xử lý request
-        ├── routes/           # ánh xạ URL tới controller
-        ├── middlewares/      # đăng nhập, phân quyền, upload, xử lý lỗi
-        ├── validators/       # kiểm tra dữ liệu form
-        ├── config/           # kết nối DB, session, biến môi trường
-        └── seed.js           # dữ liệu mẫu
+    ├── app.js                # cấu hình Express
+    └── server.js             # điểm khởi động
 ```
 
 ## 9. Chức năng

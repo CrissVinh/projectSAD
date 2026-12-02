@@ -1,0 +1,41 @@
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="t7-box">
+      <div class="d-flex justify-content-between align-items-center">
+        <h1 class="h4 mb-0"><i class="bi bi-credit-card me-2"></i>Thanh toán online</h1>
+        <span class="badge text-bg-warning">Môi trường giả lập</span>
+      </div>
+      <p class="small text-muted mt-2">Đây là cổng thanh toán mô phỏng, không trừ tiền thật. Nhập số thẻ bất kỳ gồm 16 chữ số.</p>
+      <div class="border rounded p-2 mb-3 small">
+        <% orders.forEach(o => { %>
+          <div class="d-flex justify-content-between"><span><%= o.code %> · <%= o.shop.name %></span><span><%= formatVND(o.totalAmount) %></span></div>
+        <% }) %>
+        <hr class="my-2">
+        <div class="d-flex justify-content-between fw-bold"><span>Số tiền thanh toán</span><span class="text-danger"><%= formatVND(total) %></span></div>
+      </div>
+      <%- include('../_partials/form-errors') %>
+      <form action="/payment/<%= groupId %>" method="post" novalidate>
+        <div class="mb-2">
+          <label class="form-label small" for="cardNumber">Số thẻ</label>
+          <input class="form-control" id="cardNumber" name="cardNumber" inputmode="numeric" placeholder="4111 1111 1111 1111" value="<%= old.cardNumber || '' %>" autocomplete="off">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small" for="cardName">Tên chủ thẻ</label>
+          <input class="form-control text-uppercase" id="cardName" name="cardName" placeholder="NGUYEN VAN A" value="<%= old.cardName || '' %>" autocomplete="off">
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col">
+            <label class="form-label small" for="expiry">Hết hạn (MM/YY)</label>
+            <input class="form-control" id="expiry" name="expiry" placeholder="12/28" value="<%= old.expiry || '' %>" autocomplete="off">
+          </div>
+          <div class="col">
+            <label class="form-label small" for="cvv">CVV</label>
+            <input class="form-control" id="cvv" name="cvv" placeholder="123" inputmode="numeric" autocomplete="off">
+          </div>
+        </div>
+        <button class="btn btn-t7 w-100 rounded-pill">Thanh toán <%= formatVND(total) %></button>
+      </form>
+      <a href="/orders" class="btn btn-link w-100 mt-2">Để sau — xem đơn hàng</a>
+    </div>
+  </div>
+</div>

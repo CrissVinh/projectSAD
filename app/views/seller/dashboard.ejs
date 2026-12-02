@@ -1,0 +1,30 @@
+<p class="text-muted">Shop: <strong><%= myShop.name %></strong></p>
+<div class="row row-cols-2 row-cols-lg-4 g-3 mb-4">
+  <div class="col"><div class="t7-stat"><div class="t7-stat-label">Sản phẩm</div><div class="t7-stat-value"><%= productCount %></div><small class="text-muted"><%= outOfStock %> hết hàng</small></div></div>
+  <div class="col"><div class="t7-stat"><div class="t7-stat-label">Đơn chờ xác nhận</div><div class="t7-stat-value text-warning"><%= counts.pending || 0 %></div><a href="/seller/orders?status=pending" class="small">Xử lý ngay ›</a></div></div>
+  <div class="col"><div class="t7-stat"><div class="t7-stat-label">Đang giao</div><div class="t7-stat-value"><%= (counts.confirmed || 0) + (counts.shipping || 0) %></div><small class="text-muted">đã xác nhận + đang giao</small></div></div>
+  <div class="col"><div class="t7-stat"><div class="t7-stat-label">Doanh thu (đã giao)</div><div class="t7-stat-value text-success"><%= formatVND(revenue) %></div><small class="text-muted"><%= counts.delivered || 0 %> đơn</small></div></div>
+</div>
+
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center bg-white">
+    <strong>Đơn hàng gần đây</strong><a href="/seller/orders" class="small">Xem tất cả ›</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+      <thead class="table-light"><tr><th>Mã đơn</th><th>Khách hàng</th><th>Ngày đặt</th><th class="text-end">Tổng tiền</th><th>Trạng thái</th></tr></thead>
+      <tbody>
+        <% recentOrders.forEach(o => { %>
+          <tr>
+            <td><a href="/seller/orders/<%= o._id %>"><%= o.code %></a></td>
+            <td><%= o.buyer ? o.buyer.name : '' %></td>
+            <td class="small"><%= formatDate(o.createdAt) %></td>
+            <td class="text-end"><%= formatVND(o.totalAmount) %></td>
+            <td><%- include('../_partials/order-status', { s: o.status }) %></td>
+          </tr>
+        <% }) %>
+        <% if (!recentOrders.length) { %><tr><td colspan="5" class="text-center text-muted py-4">Chưa có đơn hàng.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</div>

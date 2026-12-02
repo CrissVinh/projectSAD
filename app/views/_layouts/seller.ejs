@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <%- include('../_partials/head') %>
+</head>
+<body class="t7-dash">
+  <%- include('../_partials/sidebar', { heading: 'Kênh người bán', links: [
+  { href: '/seller', label: 'Tổng quan', icon: 'bi-speedometer2', exact: true },
+  { href: '/seller/products', label: 'Sản phẩm', icon: 'bi-box-seam' },
+  { href: '/seller/products/new', label: 'Thêm sản phẩm', icon: 'bi-plus-square', exact: true },
+  { href: '/seller/orders', label: 'Đơn hàng', icon: 'bi-receipt' },
+] }) %>
+  <div class="t7-dash-main">
+    <div class="t7-dash-top d-flex justify-content-between align-items-center">
+      <h1 class="h4 mb-0"><%= title %></h1>
+      <a href="/" class="btn btn-sm btn-outline-secondary"><i class="bi bi-house me-1"></i>Về trang mua sắm</a>
+    </div>
+    <div class="p-3 p-lg-4">
+      <%- include('../_partials/flash') %>
+      <%- body %>
+    </div>
+  </div>
+  <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/main.js"></script>
+</body>
+</html>
