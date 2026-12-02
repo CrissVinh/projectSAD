@@ -1,0 +1,20 @@
+<div class="col">
+  <div class="t7-card h-100">
+    <a href="/products/<%= p._id %>" class="t7-card-img">
+      <img src="<%= p.mainImage %>" alt="<%= p.name %>" loading="lazy">
+    </a>
+    <div class="t7-card-body">
+      <a href="/products/<%= p._id %>" class="t7-card-title"><%= p.name %></a>
+      <div class="t7-price"><%= formatVND(p.price) %></div>
+      <div class="small text-muted text-truncate"><i class="bi bi-shop me-1"></i><%= p.shop ? p.shop.name : '' %></div>
+      <% if (p.stock === 0) { %>
+        <div class="small text-danger mt-1">Hết hàng</div>
+      <% } else if (!currentUser || currentUser.role === 'buyer') { %>
+        <form action="/cart/add" method="post" class="mt-2">
+          <input type="hidden" name="productId" value="<%= p._id %>">
+          <button class="btn btn-t7 btn-sm w-100">Thêm vào giỏ</button>
+        </form>
+      <% } %>
+    </div>
+  </div>
+</div>

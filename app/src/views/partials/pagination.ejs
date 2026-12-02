@@ -1,0 +1,13 @@
+<% if (totalPages > 1) {
+  const link = (n) => { const p = new URLSearchParams(query); p.set('page', n); return '?' + p.toString(); };
+%>
+  <nav class="mt-4" aria-label="Phân trang">
+    <ul class="pagination justify-content-center">
+      <li class="page-item <%= page <= 1 ? 'disabled' : '' %>"><a class="page-link" href="<%= link(page - 1) %>">‹ Trước</a></li>
+      <% for (let n = 1; n <= totalPages; n++) { %>
+        <li class="page-item <%= n === page ? 'active' : '' %>"><a class="page-link" href="<%= link(n) %>"><%= n %></a></li>
+      <% } %>
+      <li class="page-item <%= page >= totalPages ? 'disabled' : '' %>"><a class="page-link" href="<%= link(page + 1) %>">Sau ›</a></li>
+    </ul>
+  </nav>
+<% } %>

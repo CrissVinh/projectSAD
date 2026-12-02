@@ -1,0 +1,41 @@
+<div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+  <form class="d-flex gap-2" method="get">
+    <input class="form-control form-control-sm" name="q" placeholder="Tìm sản phẩm..." value="<%= q %>">
+    <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-search"></i></button>
+  </form>
+  <a href="/seller/products/new" class="btn btn-t7 btn-sm"><i class="bi bi-plus-lg me-1"></i>Thêm sản phẩm</a>
+</div>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+      <thead class="table-light"><tr><th>Sản phẩm</th><th>Danh mục</th><th class="text-end">Giá</th><th class="text-end">Tồn kho</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr></thead>
+      <tbody>
+        <% products.forEach(p => { %>
+          <tr>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <img src="<%= p.mainImage %>" class="t7-thumb-sm" alt="">
+                <a href="/products/<%= p._id %>" class="text-body"><%= p.name %></a>
+              </div>
+            </td>
+            <td class="small"><%= p.category ? p.category.name : '' %></td>
+            <td class="text-end"><%= formatVND(p.price) %></td>
+            <td class="text-end <%= p.stock === 0 ? 'text-danger fw-semibold' : '' %>"><%= p.stock %></td>
+            <td>
+              <% if (p.status === 'hidden') { %><span class="badge text-bg-danger" title="Bị admin ẩn do vi phạm">Bị ẩn</span>
+              <% } else if (p.stock === 0) { %><span class="badge text-bg-secondary">Hết hàng</span>
+              <% } else { %><span class="badge text-bg-success">Đang bán</span><% } %>
+            </td>
+            <td class="text-end text-nowrap">
+              <a href="/seller/products/<%= p._id %>/edit" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
+              <form action="/seller/products/<%= p._id %>/delete" method="post" class="d-inline" data-confirm="Xóa sản phẩm &quot;<%= p.name %>&quot;?">
+                <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+        <% if (!products.length) { %><tr><td colspan="6" class="text-center text-muted py-4">Chưa có sản phẩm nào.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</div>

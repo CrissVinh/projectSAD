@@ -1,0 +1,131 @@
+/* T7shop — giao diện tham khảo Amazon */
+:root {
+  --t7-navy: #131921;
+  --t7-navy-2: #232f3e;
+  --t7-orange: #febd69;
+  --t7-yellow: #ffd814;
+  --t7-yellow-hover: #f7ca00;
+  --t7-buy: #ffa41c;
+  --t7-buy-hover: #fa8900;
+  --t7-bg: #eaeded;
+  --t7-price: #b12704;
+  --t7-link: #007185;
+}
+
+body.t7-body { background: var(--t7-bg); min-height: 100vh; display: flex; flex-direction: column; }
+a { color: var(--t7-link); text-decoration: none; }
+a:hover { color: #c7511f; text-decoration: underline; }
+
+/* ---------- Header ---------- */
+.t7-header { background: var(--t7-navy); position: sticky; top: 0; z-index: 1030; }
+.t7-logo { font-size: 1.6rem; font-weight: 800; color: #fff; letter-spacing: -0.5px; line-height: 1; }
+.t7-logo span { color: var(--t7-orange); }
+.t7-logo:hover { color: #fff; text-decoration: none; }
+.t7-logo-dark { color: #111; }
+.t7-logo-dark:hover { color: #111; }
+
+.t7-search { border-radius: 6px; overflow: hidden; height: 40px; }
+.t7-search:focus-within { box-shadow: 0 0 0 3px var(--t7-buy); }
+.t7-search-cat { border: 0; background: #e6e6e6; padding: 0 8px; font-size: 0.8rem; max-width: 150px; border-right: 1px solid #cdcdcd; }
+.t7-search-input { border: 0; flex: 1; padding: 0 12px; min-width: 0; outline: none; }
+.t7-search-btn { border: 0; background: var(--t7-orange); width: 46px; font-size: 1.1rem; }
+.t7-search-btn:hover { background: #f3a847; }
+
+.t7-nav-link { color: #fff; line-height: 1.15; font-size: 0.85rem; padding: 4px 6px; border: 1px solid transparent; border-radius: 2px; white-space: nowrap; }
+.t7-nav-link small { font-size: 0.72rem; color: #ccc; }
+.t7-nav-link:hover { color: #fff; border-color: #fff; text-decoration: none; }
+.t7-cart { color: #fff; font-size: 1.7rem; display: flex; align-items: flex-end; padding: 2px 6px; border: 1px solid transparent; }
+.t7-cart strong { font-size: 0.85rem; padding-bottom: 6px; }
+.t7-cart:hover { color: #fff; border-color: #fff; text-decoration: none; }
+.t7-cart-count { position: absolute; top: -4px; left: 18px; color: var(--t7-orange); font-weight: 700; font-size: 0.95rem; }
+
+.t7-subnav { background: var(--t7-navy-2); font-size: 0.85rem; white-space: nowrap; }
+.t7-subnav a { color: #fff; padding: 2px 6px; border: 1px solid transparent; }
+.t7-subnav a:hover { border-color: #fff; text-decoration: none; }
+
+/* ---------- Buttons ---------- */
+.btn-t7 { background: var(--t7-yellow); border: 1px solid #fcd200; color: #0f1111; }
+.btn-t7:hover, .btn-t7:focus { background: var(--t7-yellow-hover); border-color: #f2c200; color: #0f1111; }
+.btn-t7-buy { background: var(--t7-buy); border: 1px solid #ff8f00; color: #0f1111; }
+.btn-t7-buy:hover { background: var(--t7-buy-hover); color: #0f1111; }
+
+/* ---------- Boxes & cards ---------- */
+.t7-box { background: #fff; padding: 1.25rem; border-radius: 4px; }
+.t7-card { background: #fff; border-radius: 4px; display: flex; flex-direction: column; overflow: hidden; transition: box-shadow .15s; }
+.t7-card:hover { box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+.t7-card-img { display: block; aspect-ratio: 1; background: #f7f7f7; }
+.t7-card-img img { width: 100%; height: 100%; object-fit: contain; }
+.t7-card-body { padding: 0.75rem; display: flex; flex-direction: column; flex: 1; }
+.t7-card-title { color: #0f1111; font-size: 0.9rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; }
+.t7-card-title:hover { color: #c7511f; }
+.t7-card-body form { margin-top: auto !important; padding-top: .5rem; }
+.t7-price { color: #0f1111; font-size: 1.15rem; font-weight: 600; margin: 4px 0; }
+.t7-price-lg { color: var(--t7-price); font-size: 1.6rem; font-weight: 500; }
+
+.t7-hero { background: linear-gradient(120deg, #232f3e 0%, #37475a 55%, #febd69 160%); border-radius: 4px; color: #fff; }
+.t7-hero-inner { padding: 3rem 2rem; max-width: 640px; }
+.t7-hero h1 { font-weight: 800; }
+
+.t7-cat-tile { display: flex; flex-direction: column; background: #fff; padding: 1rem; border-radius: 4px; color: #0f1111; height: 100%; }
+.t7-cat-tile:hover { box-shadow: 0 4px 14px rgba(0,0,0,.12); text-decoration: none; color: #c7511f; }
+
+/* ---------- Product detail ---------- */
+.t7-gallery-main { width: 100%; aspect-ratio: 1; object-fit: contain; background: #f7f7f7; border-radius: 4px; }
+.t7-thumb { width: 56px; height: 56px; padding: 2px; border: 1px solid #ddd; border-radius: 4px; background: #fff; }
+.t7-thumb.active, .t7-thumb:hover { border-color: #e77600; box-shadow: 0 0 3px 2px rgba(228,121,17,.5); }
+.t7-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.t7-buybox { border: 1px solid #d5d9d9; border-radius: 8px; padding: 1rem; }
+.t7-desc { white-space: pre-line; }
+
+/* ---------- Cart & orders ---------- */
+.t7-cart-img { width: 110px; height: 110px; object-fit: contain; background: #f7f7f7; }
+.t7-thumb-sm { width: 48px; height: 48px; object-fit: cover; border-radius: 4px; background: #f7f7f7; }
+.t7-step { display: inline-flex; width: 24px; height: 24px; border-radius: 50%; background: var(--t7-navy-2); color: #fff; align-items: center; justify-content: center; font-size: .8rem; margin-right: 8px; }
+.t7-order { background: #fff; border: 1px solid #d5d9d9; border-radius: 8px; overflow: hidden; }
+.t7-order-head { background: #f0f2f2; padding: .75rem 1rem; border-bottom: 1px solid #d5d9d9; }
+.t7-steps { display: flex; justify-content: space-between; position: relative; }
+.t7-steps::before { content: ''; position: absolute; top: 15px; left: 12%; right: 12%; height: 3px; background: #ddd; }
+.t7-step-item { flex: 1; text-align: center; position: relative; color: #888; }
+.t7-step-dot { width: 32px; height: 32px; border-radius: 50%; background: #ddd; margin: 0 auto 4px; display: flex; align-items: center; justify-content: center; color: #fff; }
+.t7-step-item.done { color: #067d62; }
+.t7-step-item.done .t7-step-dot { background: #067d62; }
+
+/* ---------- Auth ---------- */
+.t7-auth { max-width: 380px; margin: 1rem auto; }
+.t7-auth .t7-box { border: 1px solid #ddd; border-radius: 8px; }
+.t7-divider { text-align: center; position: relative; margin: 1.25rem 0 .75rem; font-size: .8rem; color: #767676; }
+.t7-divider::before { content: ''; position: absolute; top: 50%; left: 0; right: 0; border-top: 1px solid #e7e7e7; }
+.t7-divider span { background: var(--t7-bg); padding: 0 8px; position: relative; }
+
+/* ---------- Footer ---------- */
+.t7-footer { background: var(--t7-navy-2); color: #ddd; }
+.t7-footer a { color: #ddd; }
+.t7-footer h6 { color: #fff; }
+.t7-backtop { background: #37475a; color: #fff !important; font-size: .85rem; }
+.t7-backtop:hover { background: #485769; text-decoration: none; }
+.t7-footer-bottom { background: var(--t7-navy); }
+
+/* ---------- Dashboard (seller/admin) ---------- */
+body.t7-dash { display: flex; min-height: 100vh; background: #f3f4f6; }
+.t7-sidebar { width: 240px; background: var(--t7-navy); color: #fff; display: flex; flex-direction: column; flex-shrink: 0; position: sticky; top: 0; height: 100vh; }
+.t7-sidebar-brand { padding: 1.25rem 1rem; border-bottom: 1px solid #2c3a4b; }
+.t7-sidebar .nav-link { color: #cfd6de; padding: .65rem 1rem; border-left: 3px solid transparent; }
+.t7-sidebar .nav-link:hover { color: #fff; background: #1e2833; text-decoration: none; }
+.t7-sidebar .nav-link.active { color: #fff; background: #232f3e; border-left-color: var(--t7-orange); }
+.t7-dash-main { flex: 1; min-width: 0; }
+.t7-dash-top { background: #fff; padding: 1rem 1.5rem; border-bottom: 1px solid #e5e7eb; }
+.t7-stat { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 1rem; height: 100%; }
+.t7-stat-label { font-size: .8rem; color: #6b7280; text-transform: uppercase; }
+.t7-stat-value { font-size: 1.6rem; font-weight: 700; }
+.t7-img-pick { width: 84px; text-align: center; cursor: pointer; }
+.t7-img-pick img { width: 84px; height: 84px; object-fit: cover; border-radius: 4px; border: 1px solid #ddd; }
+#img-preview img { width: 84px; height: 84px; object-fit: cover; border-radius: 4px; border: 1px dashed #aaa; }
+
+@media (max-width: 767.98px) {
+  .t7-topbar { flex-wrap: wrap; }
+  .t7-search { order: 3; flex-basis: 100%; }
+  body.t7-dash { flex-direction: column; }
+  .t7-sidebar { width: 100%; height: auto; position: static; }
+  .t7-sidebar .nav { flex-direction: row !important; overflow-x: auto; }
+  .t7-sidebar .mt-auto { display: none; }
+}

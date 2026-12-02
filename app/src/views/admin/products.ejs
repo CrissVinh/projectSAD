@@ -1,0 +1,39 @@
+<form class="d-flex flex-wrap gap-2 mb-3" method="get">
+  <input class="form-control form-control-sm" style="max-width:260px" name="q" placeholder="Tìm sản phẩm..." value="<%= q %>">
+  <select class="form-select form-select-sm" style="max-width:180px" name="category" data-autosubmit>
+    <option value="">Tất cả danh mục</option>
+    <% categories.forEach(c => { %><option value="<%= c._id %>" <%= categoryId === String(c._id) ? 'selected' : '' %>><%= c.name %></option><% }) %>
+  </select>
+  <select class="form-select form-select-sm" style="max-width:160px" name="status" data-autosubmit>
+    <option value="">Mọi trạng thái</option>
+    <option value="active" <%= status === 'active' ? 'selected' : '' %>>Đang hiển thị</option>
+    <option value="hidden" <%= status === 'hidden' ? 'selected' : '' %>>Đã ẩn</option>
+  </select>
+  <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-search"></i> Lọc</button>
+</form>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+      <thead class="table-light"><tr><th>Sản phẩm</th><th>Shop</th><th>Danh mục</th><th class="text-end">Giá</th><th>Trạng thái</th><th class="text-end">Thao tác</th></tr></thead>
+      <tbody>
+        <% products.forEach(p => { %>
+          <tr>
+            <td><div class="d-flex align-items-center gap-2"><img src="<%= p.mainImage %>" class="t7-thumb-sm" alt=""><a href="/products/<%= p._id %>" target="_blank" class="text-body"><%= p.name %></a></div></td>
+            <td class="small"><%= p.shop ? p.shop.name : '' %></td>
+            <td class="small"><%= p.category ? p.category.name : '' %></td>
+            <td class="text-end"><%= formatVND(p.price) %></td>
+            <td><%- p.status === 'hidden' ? '<span class="badge text-bg-danger">Đã ẩn</span>' : '<span class="badge text-bg-success">Hiển thị</span>' %></td>
+            <td class="text-end">
+              <form action="/admin/products/<%= p._id %>/hide" method="post" data-confirm="<%= p.status === 'hidden' ? 'Hiện lại' : 'Ẩn' %> sản phẩm này?">
+                <button class="btn btn-sm <%= p.status === 'hidden' ? 'btn-outline-success' : 'btn-outline-danger' %>">
+                  <i class="bi <%= p.status === 'hidden' ? 'bi-eye' : 'bi-eye-slash' %> me-1"></i><%= p.status === 'hidden' ? 'Hiện lại' : 'Ẩn' %>
+                </button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+        <% if (!products.length) { %><tr><td colspan="6" class="text-center text-muted py-4">Không có sản phẩm nào.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+</div>

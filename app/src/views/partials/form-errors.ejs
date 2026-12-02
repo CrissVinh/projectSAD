@@ -1,0 +1,6 @@
+<% if (typeof errors !== 'undefined' && errors.length) { %>
+  <div class="alert alert-danger">
+    <strong><i class="bi bi-exclamation-triangle me-1"></i>Vui lòng kiểm tra lại:</strong>
+    <ul class="mb-0 mt-1"><% errors.forEach(e => { %><li><%= e %></li><% }) %></ul>
+  </div>
+<% } %>

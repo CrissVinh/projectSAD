@@ -1,0 +1,44 @@
+<div class="t7-auth">
+  <a href="/" class="t7-logo t7-logo-dark d-block text-center mb-3 text-decoration-none">T7<span>shop</span></a>
+  <div class="t7-box">
+    <h1 class="h4 mb-3">Tạo tài khoản</h1>
+    <%- include('../partials/form-errors') %>
+    <form action="/register" method="post" novalidate>
+      <div class="mb-3">
+        <span class="form-label fw-semibold d-block">Bạn muốn</span>
+        <div class="btn-group w-100" role="group">
+          <input type="radio" class="btn-check" name="role" id="role-buyer" value="buyer" <%= old.role !== 'seller' ? 'checked' : '' %>>
+          <label class="btn btn-outline-dark" for="role-buyer"><i class="bi bi-bag me-1"></i>Mua hàng</label>
+          <input type="radio" class="btn-check" name="role" id="role-seller" value="seller" <%= old.role === 'seller' ? 'checked' : '' %>>
+          <label class="btn btn-outline-dark" for="role-seller"><i class="bi bi-shop me-1"></i>Bán hàng</label>
+        </div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label fw-semibold" for="name">Họ và tên</label>
+        <input class="form-control" id="name" name="name" value="<%= old.name || '' %>" required>
+      </div>
+      <div class="mb-3 <%= old.role === 'seller' ? '' : 'd-none' %>" id="shop-name-group">
+        <label class="form-label fw-semibold" for="shopName">Tên shop</label>
+        <input class="form-control" id="shopName" name="shopName" value="<%= old.shopName || '' %>">
+      </div>
+      <div class="mb-3">
+        <label class="form-label fw-semibold" for="email">Email</label>
+        <input class="form-control" type="email" id="email" name="email" value="<%= old.email || '' %>" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label fw-semibold" for="phone">Số điện thoại <span class="text-muted fw-normal">(không bắt buộc)</span></label>
+        <input class="form-control" id="phone" name="phone" value="<%= old.phone || '' %>">
+      </div>
+      <div class="mb-3">
+        <label class="form-label fw-semibold" for="password">Mật khẩu</label>
+        <input class="form-control" type="password" id="password" name="password" placeholder="Tối thiểu 6 ký tự" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label fw-semibold" for="confirmPassword">Nhập lại mật khẩu</label>
+        <input class="form-control" type="password" id="confirmPassword" name="confirmPassword" required>
+      </div>
+      <button class="btn btn-t7 w-100">Tạo tài khoản</button>
+    </form>
+    <p class="small mt-3 mb-0">Đã có tài khoản? <a href="/login">Đăng nhập</a></p>
+  </div>
+</div>
