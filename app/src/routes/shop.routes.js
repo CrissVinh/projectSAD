@@ -9,7 +9,6 @@ const { requireRole } = require('../middlewares/auth');
 const buyer = requireRole('buyer');
 
 router.get('/', home.home);
-router.get('/health', home.health);
 
 router.get('/products', product.list);
 router.get('/products/:id', product.detail);

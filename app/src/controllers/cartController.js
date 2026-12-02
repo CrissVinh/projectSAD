@@ -1,10 +1,8 @@
 const Cart = require('../models/Cart');
 const Product = require('../models/Product');
+const { backTo } = require('../utils/format');
 
-function back(req, fallback = '/cart') {
-  const ref = req.get('Referer');
-  return ref || fallback;
-}
+const back = (req, fallback = '/cart') => backTo(req, fallback);
 
 exports.show = async (req, res) => {
   const cart = await Cart.getOrCreate(req.user._id);

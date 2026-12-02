@@ -150,9 +150,9 @@ exports.pay = async (req, res) => {
 // ----- Đơn hàng của người mua -----
 exports.myOrders = async (req, res) => {
   const filter = { buyer: req.user._id };
-  if (Order.NEXT_STATUS[req.query.status]) filter.status = req.query.status;
+  if (Order.isValidStatus(req.query.status)) filter.status = req.query.status;
   const orders = await Order.find(filter).sort('-createdAt').populate('shop', 'name');
-  res.render('shop/orders', { title: 'Đơn hàng của tôi', orders, status: req.query.status || '' });
+  res.render('shop/orders', { title: 'Đơn hàng của tôi', orders, status: filter.status || '' });
 };
 
 exports.orderDetail = async (req, res, next) => {

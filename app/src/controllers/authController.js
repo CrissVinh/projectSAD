@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const User = require('../models/User');
 const Shop = require('../models/Shop');
 const { getErrors } = require('../middlewares/validate');
+const { isSafePath } = require('../utils/format');
 
 const HOME_BY_ROLE = { buyer: '/', seller: '/seller', admin: '/admin/users' };
 
@@ -64,8 +65,7 @@ exports.login = async (req, res) => {
 
   const returnTo = req.session.returnTo;
   await startSession(req, user);
-  const safeReturn = returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : null;
-  res.redirect(safeReturn || HOME_BY_ROLE[user.role]);
+  res.redirect(isSafePath(returnTo) ? returnTo : HOME_BY_ROLE[user.role]);
 };
 
 exports.logout = (req, res, next) => {

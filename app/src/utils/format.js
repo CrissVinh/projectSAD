@@ -12,7 +12,7 @@ const ORDER_STATUS = {
 };
 
 const PAYMENT_METHOD = { cod: 'Thanh toán khi nhận hàng (COD)', online_mock: 'Thanh toán online (giả lập)' };
-const PAYMENT_STATUS = { unpaid: 'Chưa thanh toán', paid: 'Đã thanh toán' };
+const PAYMENT_STATUS = { unpaid: 'Chưa thanh toán', paid: 'Đã thanh toán', refunded: 'Đã hoàn tiền (giả lập)' };
 const ROLE_LABEL = { buyer: 'Người mua', seller: 'Chủ shop', admin: 'Admin' };
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -27,4 +27,22 @@ const slugify = (s) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 
-module.exports = { formatVND, formatDate, ORDER_STATUS, PAYMENT_METHOD, PAYMENT_STATUS, ROLE_LABEL, escapeRegex, slugify };
+// Chỉ chấp nhận đường dẫn nội bộ dạng "/..." (chặn "//evil.com" và "/\evil.com")
+const isSafePath = (p) => typeof p === 'string' && p.startsWith('/') && !p.startsWith('//') && !p.startsWith('/\\');
+
+// Quay lại trang trước theo Referer nhưng chỉ lấy phần path nội bộ, không bao giờ redirect ra domain khác
+function backTo(req, fallback = '/') {
+  const ref = req.get('Referer');
+  if (!ref) return fallback;
+  try {
+    const url = new URL(ref);
+    // So hostname (không so cổng: Nginx chuyển Host không kèm cổng 8088)
+    if (url.hostname !== req.hostname) return fallback;
+    const target = url.pathname + url.search;
+    return isSafePath(target) ? target : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+module.exports = { isSafePath, backTo, formatVND, formatDate, ORDER_STATUS, PAYMENT_METHOD, PAYMENT_STATUS, ROLE_LABEL, escapeRegex, slugify };

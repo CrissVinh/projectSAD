@@ -9,6 +9,7 @@ const { loadUser } = require('./middlewares/auth');
 const { setLocals } = require('./middlewares/locals');
 const { notFound, errorHandler } = require('./middlewares/errorHandler');
 const routes = require('./routes');
+const { health } = require('./controllers/homeController');
 
 module.exports = function createApp() {
   const app = express();
@@ -24,6 +25,9 @@ module.exports = function createApp() {
     res.set('X-Served-By', serverName);
     next();
   });
+
+  // Healthcheck đặt trước session: Docker gọi mỗi 10 giây trên cả 5 server, không cần session
+  app.get('/health', health);
 
   app.use(express.static(path.join(__dirname, '..', 'public')));
   app.use('/vendor/bootstrap', express.static(path.join(__dirname, '..', 'node_modules', 'bootstrap', 'dist')));

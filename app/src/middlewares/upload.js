@@ -3,6 +3,7 @@ const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
 const { uploadDir } = require('../config/env');
+const { backTo } = require('../utils/format');
 
 fs.mkdirSync(uploadDir, { recursive: true });
 
@@ -33,7 +34,7 @@ function productImages(req, res, next) {
       LIMIT_FILE_COUNT: 'Tối đa 5 ảnh cho một sản phẩm.',
     };
     req.flash('error', messages[err.code] || err.message || 'Upload ảnh thất bại.');
-    res.redirect(req.get('Referer') || '/seller/products');
+    res.redirect(backTo(req, '/seller/products'));
   });
 }
 

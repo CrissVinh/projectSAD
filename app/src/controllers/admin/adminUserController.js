@@ -1,5 +1,5 @@
 const User = require('../../models/User');
-const { escapeRegex } = require('../../utils/format');
+const { escapeRegex, backTo } = require('../../utils/format');
 
 const LAYOUT = 'layouts/admin';
 
@@ -24,5 +24,5 @@ exports.toggleLock = async (req, res) => {
     await user.save();
     req.flash('success', `Đã ${user.isLocked ? 'khóa' : 'mở khóa'} tài khoản ${user.email}.`);
   }
-  res.redirect(req.get('Referer') || '/admin/users');
+  res.redirect(backTo(req, '/admin/users'));
 };

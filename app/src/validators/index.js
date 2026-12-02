@@ -1,8 +1,15 @@
 const { body } = require('express-validator');
+const { slugify } = require('../utils/format');
+
+const PHONE_RE = /^(0|\+84)\d{9,10}$/;
+
+// Không dùng normalizeEmail(): nó xóa dấu chấm của Gmail (a.b@gmail.com -> ab@gmail.com)
+const email = () => body('email').trim().toLowerCase().isEmail().withMessage('Email không hợp lệ.');
 
 const register = [
   body('name').trim().notEmpty().withMessage('Vui lòng nhập họ tên.').isLength({ max: 100 }),
-  body('email').trim().isEmail().withMessage('Email không hợp lệ.').normalizeEmail(),
+  email(),
+  body('phone').optional({ values: 'falsy' }).trim().matches(PHONE_RE).withMessage('Số điện thoại không hợp lệ.'),
   body('password').isLength({ min: 6 }).withMessage('Mật khẩu tối thiểu 6 ký tự.'),
   body('confirmPassword')
     .custom((v, { req }) => v === req.body.password)
@@ -17,7 +24,7 @@ const register = [
 ];
 
 const login = [
-  body('email').trim().isEmail().withMessage('Email không hợp lệ.').normalizeEmail(),
+  email(),
   body('password').notEmpty().withMessage('Vui lòng nhập mật khẩu.'),
 ];
 
@@ -31,13 +38,24 @@ const product = [
 
 const checkout = [
   body('fullName').trim().notEmpty().withMessage('Vui lòng nhập tên người nhận.').isLength({ max: 100 }),
-  body('phone').trim().matches(/^(0|\+84)\d{9,10}$/).withMessage('Số điện thoại không hợp lệ.'),
+  body('phone').trim().matches(PHONE_RE).withMessage('Số điện thoại không hợp lệ.'),
   body('address').trim().notEmpty().withMessage('Vui lòng nhập địa chỉ giao hàng.').isLength({ max: 300 }),
   body('note').trim().isLength({ max: 500 }).withMessage('Ghi chú tối đa 500 ký tự.'),
   body('paymentMethod').isIn(['cod', 'online_mock']).withMessage('Vui lòng chọn phương thức thanh toán.'),
 ];
 
-const category = [body('name').trim().notEmpty().withMessage('Vui lòng nhập tên danh mục.').isLength({ max: 60 })];
+const category = [
+  body('name')
+    .trim()
+    .notEmpty()
+    .withMessage('Vui lòng nhập tên danh mục.')
+    .bail()
+    .isLength({ max: 60 })
+    .withMessage('Tên danh mục tối đa 60 ký tự.')
+    .bail()
+    .custom((v) => slugify(v) !== '')
+    .withMessage('Tên danh mục phải chứa ít nhất một chữ cái hoặc chữ số.'),
+];
 
 const mockPayment = [
   body('cardNumber')

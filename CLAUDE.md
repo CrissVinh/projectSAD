@@ -39,7 +39,7 @@ Claude và mọi thành viên đọc file này trước khi viết code.
 `pending` (chờ xác nhận) → `confirmed` (đã xác nhận) → `shipping` (đang giao) → `delivered` (đã giao)
 Có thể chuyển sang `cancelled` (đã hủy) khi đơn đang `pending`:
 - Người mua tự hủy được khi đơn `pending` **và chưa thanh toán**.
-- Chủ shop hủy được khi đơn `pending`.
+- Chủ shop hủy được khi đơn `pending`. Nếu đơn đã thanh toán online thì `paymentStatus` chuyển sang `refunded` (đã hoàn tiền, giả lập).
 - Chủ shop chỉ chuyển trạng thái tuần tự (không nhảy cóc). Đơn COD chuyển sang `delivered` thì tự động thành `paid`.
 
 ### Quy tắc nghiệp vụ
@@ -195,7 +195,7 @@ projectSAD/
 | `categories` | `name` (unique), `slug` |
 | `products` | `shop` (ref Shop), `category` (ref Category), `name`, `description`, `price`, `stock`, `images[]`, `status` (`active`/`hidden`), timestamps. Text index trên `name` để tìm kiếm |
 | `carts` | `user` (ref User, unique), `items[]: { product, quantity }` |
-| `orders` | `buyer`, `shop`, `paymentGroup`, `items[]: { product, name, price, image, quantity }` (snapshot), `totalAmount`, `shippingAddress { fullName, phone, address }`, `note`, `paymentMethod` (`cod`/`online_mock`), `paymentStatus` (`unpaid`/`paid`), `status`, timestamps |
+| `orders` | `buyer`, `shop`, `paymentGroup`, `items[]: { product, name, price, image, quantity }` (snapshot), `totalAmount`, `shippingAddress { fullName, phone, address }`, `note`, `paymentMethod` (`cod`/`online_mock`), `paymentStatus` (`unpaid`/`paid`/`refunded`), `status`, timestamps |
 | `sessions` | do `connect-mongo` tự quản lý |
 
 ## 7. Routes chính
@@ -229,7 +229,9 @@ projectSAD/
 ## 9. Bảo mật tối thiểu
 - Hash mật khẩu bằng bcrypt. Không bao giờ lưu hoặc log mật khẩu thô.
 - Cookie session: `httpOnly`, `sameSite=lax`. Secret lấy từ `.env`.
-- Validate mọi input bằng `express-validator`. Upload chỉ nhận `jpg/png/webp`, tối đa 5MB, đổi tên file ngẫu nhiên.
+- Validate mọi input bằng `express-validator`. Email chỉ `trim` + `toLowerCase`, **không** dùng `normalizeEmail()` (nó xóa dấu chấm của Gmail). Kiểm tra giá trị enum lấy từ query (ví dụ `status`) bằng `Object.hasOwn`, không dùng `obj[key]`.
+- Redirect: không bao giờ redirect thẳng theo `Referer` hay `returnTo`. Dùng `backTo(req, fallback)` / `isSafePath()` trong `utils/format.js`, chỉ cho phép path nội bộ cùng hostname.
+- Không gọi `req.flash()` khi session chưa có flash: làm vậy sẽ ghi một session rác vào MongoDB. `/health` được đăng ký trước middleware session. Upload chỉ nhận `jpg/png/webp`, tối đa 5MB, đổi tên file ngẫu nhiên.
 - Kiểm tra quyền sở hữu (seller ↔ shop, buyer ↔ order) ở mọi thao tác sửa/xóa.
 - Tài khoản bị khóa thì không đăng nhập được.
 - Không commit `.env`. Chỉ commit `.env.example`.
