@@ -1,0 +1,199 @@
+# T7shop
+
+Web thương mại điện tử nhiều người bán (giao diện tham khảo Amazon), xây dựng theo mô hình **MVC** với Node.js + Express + EJS + MongoDB.
+
+Hệ thống gồm **5 web server** chạy sau **Nginx load balancer** và **MongoDB replica set** (1 máy chính + 1 máy sao lưu dự phòng + 1 arbiter), tất cả chạy bằng Docker Compose.
+
+```
+Trình duyệt ─▶ Nginx :8088 ─▶ web1 · web2 · web3 · web4 · web5 ─▶ mongo1 (primary) ⇄ mongo2 (secondary) + arbiter
+```
+
+Thiết kế chi tiết (kiến trúc, mô hình dữ liệu, routes, quy tắc nghiệp vụ) nằm trong [CLAUDE.md](CLAUDE.md).
+
+---
+
+## 1. Yêu cầu
+
+| Phần mềm | Phiên bản | Ghi chú |
+|---|---|---|
+| Docker Desktop (hoặc Docker Engine) | 24 trở lên | Có sẵn `docker compose` v2 |
+| RAM trống | khoảng 2 GB | 11 container |
+| Cổng trống | `8088` | Đổi được, xem mục 6 |
+
+Không cần cài Node.js hay MongoDB trên máy: mọi thứ chạy trong container. MongoDB đang cài sẵn trên máy (nếu có) không bị ảnh hưởng, vì các container DB không mở cổng ra ngoài.
+
+## 2. Chạy lần đầu
+
+Mở terminal tại thư mục gốc của dự án (thư mục có file `docker-compose.yml`).
+
+**Bước 1: tạo file cấu hình `.env`**
+
+```bash
+cp .env.example .env
+```
+
+Mở `.env` và đổi `SESSION_SECRET` thành một chuỗi ngẫu nhiên dài. Trên macOS/Linux có thể tạo bằng lệnh:
+
+```bash
+openssl rand -hex 32
+```
+
+> Thiếu file `.env` thì `docker compose` sẽ báo lỗi và không chạy.
+
+**Bước 2: build và khởi động toàn bộ hệ thống**
+
+```bash
+docker compose up -d --build
+```
+
+Lần đầu mất vài phút để tải image `mongo`, `nginx`, `node` và cài thư viện. Thứ tự khởi động diễn ra tự động:
+1. 3 container MongoDB khởi động.
+2. `mongo-init` thiết lập replica set rồi tự thoát. Trạng thái `Exited (0)` là bình thường.
+3. 5 web server khởi động và đợi đến khi `healthy`.
+4. Nginx khởi động.
+
+**Bước 3: tạo dữ liệu mẫu**
+
+```bash
+docker compose exec web1 npm run seed
+```
+
+Lệnh này tạo tài khoản mẫu, 6 danh mục và 24 sản phẩm kèm ảnh minh họa. Nếu DB đã có dữ liệu thì lệnh sẽ bỏ qua.
+
+**Bước 4: mở trình duyệt**
+
+👉 **http://localhost:8088**
+
+## 3. Tài khoản mẫu
+
+| Vai trò | Email | Mật khẩu | Trang chính |
+|---|---|---|---|
+| Admin | `admin@t7shop.vn` | `admin123` | `/admin/users` |
+| Chủ shop | `seller1@t7shop.vn`, `seller2@t7shop.vn`, `seller3@t7shop.vn` | `seller123` | `/seller` |
+| Người mua | `buyer@t7shop.vn` | `buyer123` | `/` |
+
+Bạn cũng có thể tự đăng ký tài khoản mới tại `/register`, chọn "Mua hàng" hoặc "Bán hàng". Tài khoản admin chỉ được tạo qua seed.
+
+**Thanh toán online là giả lập:** nhập số thẻ bất kỳ gồm 16 chữ số (ví dụ `4111 1111 1111 1111`), hạn dạng `MM/YY` (ví dụ `12/28`) và CVV 3 chữ số.
+
+## 4. Kiểm tra hệ thống đang chạy
+
+```bash
+docker compose ps
+```
+
+Kết quả mong đợi: `mongo1`, `mongo2`, `mongo-arbiter`, `nginx` ở trạng thái `Up`; `web1` đến `web5` ở trạng thái `Up (healthy)`.
+
+Xem trạng thái replica set:
+
+```bash
+docker compose exec mongo1 mongosh --quiet --eval "rs.status().members.forEach(m => print(m.name, m.stateStr))"
+```
+
+Kết quả mong đợi: `mongo1 PRIMARY`, `mongo2 SECONDARY`, `mongo-arbiter ARBITER`.
+
+## 5. Demo cân bằng tải và dự phòng
+
+Mỗi response có header `X-Served-By` cho biết web server nào đã xử lý. Footer của trang web cũng hiển thị tên server này.
+
+**Cân bằng tải: request được chia đều cho 5 server**
+
+```bash
+for i in $(seq 10); do curl -s -D - -o /dev/null localhost:8088/health | grep -i x-served-by; done
+```
+
+**Một số web server bị sập: các server còn lại vẫn phục vụ**
+
+```bash
+docker compose stop web2 web3
+for i in $(seq 10); do curl -s -D - -o /dev/null localhost:8088/health | grep -i x-served-by; done   # chỉ còn web1, web4, web5
+docker compose start web2 web3
+```
+
+Người dùng đang đăng nhập không bị đăng xuất, vì session lưu trong MongoDB chứ không nằm trên từng server.
+
+**DB chính bị sập: DB dự phòng tự lên thay**
+
+```bash
+docker compose stop mongo1
+# đợi khoảng 10 giây, rồi kiểm tra: mongo2 đã thành PRIMARY
+docker compose exec mongo2 mongosh --quiet --eval "rs.status().members.forEach(m => print(m.name, m.stateStr))"
+```
+
+Lúc này vẫn đăng nhập, đặt hàng và thêm sản phẩm bình thường trên web. Sau đó bật lại `mongo1`:
+
+```bash
+docker compose start mongo1
+```
+
+`mongo1` tự đồng bộ phần dữ liệu đã ghi trong lúc nó sập, rồi lấy lại vai trò primary.
+
+## 6. Lệnh thường dùng
+
+| Việc cần làm | Lệnh |
+|---|---|
+| Dừng hệ thống (giữ dữ liệu) | `docker compose down` |
+| Chạy lại | `docker compose up -d` |
+| Build lại sau khi sửa code trong `app/` | `docker compose up -d --build` |
+| Xem log một web server | `docker compose logs -f web1` |
+| Xem log tất cả web server | `docker compose logs -f web1 web2 web3 web4 web5` |
+| Xóa sạch và tạo lại dữ liệu mẫu | `docker compose exec web1 npm run seed:reset` |
+| Vào MongoDB shell | `docker compose exec mongo1 mongosh t7shop` |
+| Xóa **toàn bộ** dữ liệu, ảnh và session | `docker compose down -v` |
+| Đổi cổng truy cập | Sửa `LB_PORT` trong `.env`, rồi chạy `docker compose up -d` |
+
+## 7. Xử lý sự cố
+
+**`Bind for 0.0.0.0:8088 failed: port is already allocated`**
+Cổng 8088 đang bị chương trình khác dùng. Đổi `LB_PORT` trong `.env` (ví dụ `8090`), rồi chạy lại `docker compose up -d`.
+
+**`env file .env not found`**
+Chưa làm bước 1. Chạy `cp .env.example .env`.
+
+**Web server không lên `healthy`, hoặc Nginx không khởi động**
+Xem log của `mongo-init` và `web1`:
+```bash
+docker compose logs mongo-init
+docker compose logs web1
+```
+Nếu `mongo-init` chưa in ra `Replica set sẵn sàng.`, hãy chạy `docker compose up -d` thêm một lần nữa.
+
+**Trang báo lỗi hoặc dữ liệu bị lẫn lộn sau khi thử nghiệm nhiều**
+Chạy `docker compose exec web1 npm run seed:reset` để đưa dữ liệu về trạng thái ban đầu.
+
+**Muốn làm lại từ đầu hoàn toàn**
+```bash
+docker compose down -v
+docker compose up -d --build
+docker compose exec web1 npm run seed
+```
+
+## 8. Cấu trúc thư mục
+
+```
+├── docker-compose.yml        # 5 web + nginx + 3 mongo + mongo-init
+├── .env.example              # mẫu biến môi trường
+├── docker/
+│   ├── nginx/nginx.conf      # cấu hình load balancer
+│   └── mongo/init-replica.sh # khởi tạo replica set rs0
+└── app/                      # ứng dụng Node.js (1 image dùng cho cả 5 web server)
+    ├── server.js
+    ├── public/               # CSS, JS, ảnh tĩnh
+    └── src/
+        ├── models/           # MODEL: Mongoose schema
+        ├── views/            # VIEW: template EJS
+        ├── controllers/      # CONTROLLER: xử lý request
+        ├── routes/           # ánh xạ URL tới controller
+        ├── middlewares/      # đăng nhập, phân quyền, upload, xử lý lỗi
+        ├── validators/       # kiểm tra dữ liệu form
+        ├── config/           # kết nối DB, session, biến môi trường
+        └── seed.js           # dữ liệu mẫu
+```
+
+## 9. Chức năng
+
+**Người mua:** đăng ký và đăng nhập; tìm kiếm, lọc theo danh mục, sắp xếp; xem chi tiết sản phẩm; quản lý giỏ hàng; đặt hàng (giỏ có hàng của nhiều shop thì tự tách thành nhiều đơn); thanh toán COD hoặc online giả lập; theo dõi và hủy đơn.
+
+**Chủ shop:** xem trang tổng quan (thống kê đơn, doanh thu); thêm, sửa, xóa sản phẩm và upload tối đa 5 ảnh mỗi sản phẩm; xử lý đơn theo thứ tự chờ xác nhận → đã xác nhận → đang giao → đã giao.
+
+**Admin:** khóa và mở khóa tài khoản; ẩn và hiện sản phẩm vi phạm; quản lý danh mục.
