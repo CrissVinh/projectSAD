@@ -26,14 +26,18 @@ x-mongo: &mongo
 
 services:
   # ---------- Data tier ----------
+  # Cổng mở ra máy host (chỉ localhost) để xem dữ liệu bằng MongoDB Compass.
+  # Dùng 27018/27019 để không trùng MongoDB cài sẵn trên máy (27017).
   mongo1:                            # PRIMARY — lưu trữ chính
     <<: *mongo
     hostname: mongo1
+    ports: ["127.0.0.1:27018:27017"]
     volumes: [mongo1-data:/data/db]
 
   mongo2:                            # SECONDARY — sao lưu & dự phòng
     <<: *mongo
     hostname: mongo2
+    ports: ["127.0.0.1:27019:27017"]
     volumes: [mongo2-data:/data/db]
 
   mongo-arbiter:                     # chỉ bỏ phiếu bầu primary, không lưu dữ liệu

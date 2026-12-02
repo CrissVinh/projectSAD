@@ -113,7 +113,7 @@ Có thể chuyển sang `cancelled` (đã hủy) khi đơn đang `pending`:
 - `readPreference=primary` (mặc định) để tránh đọc dữ liệu cũ. Không đọc từ secondary trừ khi có quyết định khác.
 - Mỗi node mongo có volume dữ liệu riêng (`mongo1-data`, `mongo2-data`).
 - Replica set được khởi tạo bởi service một lần `mongo-init` chạy `docker/mongo/init-replica.sh` (an toàn khi chạy lại). Các web server chỉ khởi động sau khi `mongo-init` hoàn tất.
-- Các cổng MongoDB **không** mở ra máy host (tránh trùng với MongoDB đang cài trên máy). Truy cập DB qua `docker compose exec mongo1 mongosh`.
+- Cổng MongoDB mở ra máy host **chỉ trên 127.0.0.1**, dùng cổng khác 27017 để không trùng MongoDB cài sẵn trên máy: `mongo1` → `localhost:27018`, `mongo2` → `localhost:27019`. Kết nối từ máy host (Compass, mongosh) **phải thêm `directConnection=true`**, vì tên `mongo1`/`mongo2` trong replica set chỉ phân giải được bên trong mạng Docker.
 - Khi `mongo1` bật lại, nó đồng bộ phần dữ liệu còn thiếu từ `mongo2` rồi lấy lại vai trò primary (priority 2).
 
 ## 5. Cấu trúc thư mục (MVC)

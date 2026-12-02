@@ -18,9 +18,9 @@ Thiết kế chi tiết (kiến trúc, mô hình dữ liệu, routes, quy tắc 
 |---|---|---|
 | Docker Desktop (hoặc Docker Engine) | 24 trở lên | Có sẵn `docker compose` v2 |
 | RAM trống | khoảng 2 GB | 11 container |
-| Cổng trống | `8088` | Đổi được, xem mục 6 |
+| Cổng trống | `8088`, `27018`, `27019` | Web và 2 máy DB; cổng web đổi được, xem mục 6 |
 
-Không cần cài Node.js hay MongoDB trên máy: mọi thứ chạy trong container. MongoDB đang cài sẵn trên máy (nếu có) không bị ảnh hưởng, vì các container DB không mở cổng ra ngoài.
+Không cần cài Node.js hay MongoDB trên máy: mọi thứ chạy trong container. MongoDB đang cài sẵn trên máy (nếu có, cổng 27017) không bị ảnh hưởng, vì DB của T7shop dùng cổng **27018** và **27019**.
 
 ## 2. Chạy lần đầu
 
@@ -92,6 +92,21 @@ docker compose exec mongo1 mongosh --quiet --eval "rs.status().members.forEach(m
 
 Kết quả mong đợi: `mongo1 PRIMARY`, `mongo2 SECONDARY`, `mongo-arbiter ARBITER`.
 
+### Xem dữ liệu bằng MongoDB Compass
+
+Trong Compass, chọn **New connection** rồi dán một trong hai chuỗi kết nối sau:
+
+| Kết nối | Chuỗi kết nối | Ghi chú |
+|---|---|---|
+| `mongo1` (máy chính) | `mongodb://localhost:27018/?directConnection=true` | Đọc và ghi được |
+| `mongo2` (máy sao lưu) | `mongodb://localhost:27019/?directConnection=true&readPreference=secondaryPreferred` | Chỉ đọc; dữ liệu tự sao chép từ `mongo1` |
+
+Dữ liệu nằm trong database **`t7shop`**.
+
+> **Bắt buộc có `directConnection=true`.** Thiếu tham số này, Compass sẽ cố kết nối tới các tên `mongo1`, `mongo2` (chỉ tồn tại bên trong Docker) và báo lỗi timeout.
+>
+> `localhost:27017` là MongoDB cài sẵn trên máy, **không phải** DB của T7shop.
+
 ## 5. Demo cân bằng tải và dự phòng
 
 Mỗi response có header `X-Served-By` cho biết web server nào đã xử lý. Footer của trang web cũng hiển thị tên server này.
@@ -146,6 +161,10 @@ docker compose start mongo1
 
 **`Bind for 0.0.0.0:8088 failed: port is already allocated`**
 Cổng 8088 đang bị chương trình khác dùng. Đổi `LB_PORT` trong `.env` (ví dụ `8090`), rồi chạy lại `docker compose up -d`.
+Nếu lỗi báo cổng `27018` hoặc `27019`, hãy đổi số cổng bên trái trong phần `ports` của `mongo1`/`mongo2` trong `docker-compose.yml`.
+
+**Compass không thấy dữ liệu T7shop, hoặc báo timeout**
+Kiểm tra lại: bạn phải kết nối tới cổng `27018` (không phải `27017`), và chuỗi kết nối phải có `directConnection=true`. Xem mục 4.
 
 **`env file .env not found`**
 Chưa làm bước 1. Chạy `cp .env.example .env`.
