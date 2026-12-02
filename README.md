@@ -24,21 +24,14 @@ Không cần cài Node.js hay MongoDB trên máy: mọi thứ chạy trong conta
 
 ## 2. Chạy lần đầu
 
-Mở terminal tại thư mục gốc của dự án (thư mục có file `docker-compose.yml`).
-
-**Bước 1: tạo file cấu hình `.env`**
+**Bước 1: tải mã nguồn**
 
 ```bash
-cp .env.example .env
+git clone https://github.com/CrissVinh/projectSAD.git
+cd projectSAD
 ```
 
-Mở `.env` và đổi `SESSION_SECRET` thành một chuỗi ngẫu nhiên dài. Trên macOS/Linux có thể tạo bằng lệnh:
-
-```bash
-openssl rand -hex 32
-```
-
-> Thiếu file `.env` thì `docker compose` sẽ báo lỗi và không chạy.
+Repo đã có sẵn file cấu hình `.env`, không cần tạo thêm. Nếu muốn, bạn có thể đổi `SESSION_SECRET` trong `.env` thành chuỗi ngẫu nhiên khác (tạo bằng `openssl rand -hex 32`).
 
 **Bước 2: build và khởi động toàn bộ hệ thống**
 
@@ -52,13 +45,27 @@ Lần đầu mất vài phút để tải image `mongo`, `nginx`, `node` và cà
 3. 5 web server khởi động và đợi đến khi `healthy`.
 4. Nginx khởi động.
 
-**Bước 3: tạo dữ liệu mẫu**
+Kiểm tra bằng `docker compose ps`: `web1` đến `web5` phải ở trạng thái `Up (healthy)` thì mới làm bước 3.
+
+**Bước 3: nạp dữ liệu**
+
+Chọn **một** trong hai cách:
+
+*Cách A (khuyên dùng): khôi phục dữ liệu đã export trong repo.* Cách này cho đúng dữ liệu của nhóm, gồm DB và ảnh sản phẩm.
+
+```bash
+bash database/restore.sh
+```
+
+*Cách B: tạo dữ liệu mẫu mới bằng script seed.*
 
 ```bash
 docker compose exec web1 npm run seed
 ```
 
-Lệnh này tạo tài khoản mẫu, 6 danh mục và 24 sản phẩm kèm ảnh minh họa. Nếu DB đã có dữ liệu thì lệnh sẽ bỏ qua.
+Cả hai cách đều tạo tài khoản mẫu (mục 3), 6 danh mục và 24 sản phẩm kèm ảnh.
+
+> Trên Windows, chạy `bash database/restore.sh` trong **Git Bash** hoặc **WSL**.
 
 **Bước 4: mở trình duyệt**
 
@@ -153,6 +160,8 @@ docker compose start mongo1
 | Xem log một web server | `docker compose logs -f web1` |
 | Xem log tất cả web server | `docker compose logs -f web1 web2 web3 web4 web5` |
 | Xóa sạch và tạo lại dữ liệu mẫu | `docker compose exec web1 npm run seed:reset` |
+| Khôi phục dữ liệu từ bản export trong repo | `bash database/restore.sh` |
+| Export dữ liệu hiện tại vào repo (để commit) | `bash database/export.sh` |
 | Vào MongoDB shell | `docker compose exec mongo1 mongosh t7shop` |
 | Xóa **toàn bộ** dữ liệu, ảnh và session | `docker compose down -v` |
 | Đổi cổng truy cập | Sửa `LB_PORT` trong `.env`, rồi chạy `docker compose up -d` |
@@ -167,7 +176,7 @@ Nếu lỗi báo cổng `27018` hoặc `27019`, hãy đổi số cổng bên tr�
 Kiểm tra lại: bạn phải kết nối tới cổng `27018` (không phải `27017`), và chuỗi kết nối phải có `directConnection=true`. Xem mục 4.
 
 **`env file .env not found`**
-Chưa làm bước 1. Chạy `cp .env.example .env`.
+Thiếu file `.env`. Chạy `cp .env.example .env`.
 
 **Web server không lên `healthy`, hoặc Nginx không khởi động**
 Xem log của `mongo-init` và `web1`:
@@ -184,14 +193,23 @@ Chạy `docker compose exec web1 npm run seed:reset` để đưa dữ liệu v�
 ```bash
 docker compose down -v
 docker compose up -d --build
-docker compose exec web1 npm run seed
+bash database/restore.sh
 ```
+
+**`restore.sh` báo lỗi kết nối**
+Các web server và MongoDB chưa khởi động xong. Đợi `docker compose ps` báo `web1` là `healthy` rồi chạy lại.
 
 ## 8. Cấu trúc thư mục
 
 ```
 ├── docker-compose.yml        # 5 web + nginx + 3 mongo + mongo-init
+├── .env                      # biến môi trường (đã có sẵn)
 ├── .env.example              # mẫu biến môi trường
+├── database/                 # dữ liệu export
+│   ├── dump/t7shop.archive.gz   # bản sao DB (mongodump)
+│   ├── uploads/              # ảnh sản phẩm
+│   ├── export.sh             # xuất dữ liệu hiện tại ra đây
+│   └── restore.sh            # nạp dữ liệu từ đây vào Docker
 ├── docker/
 │   ├── nginx/nginx.conf      # cấu hình load balancer
 │   └── mongo/init-replica.sh # khởi tạo replica set rs0

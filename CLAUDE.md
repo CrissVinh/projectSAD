@@ -232,10 +232,10 @@ Thư mục bắt đầu bằng `_` trong `views/` là phần dùng chung, không
 - Không gọi `req.flash()` khi session chưa có flash: làm vậy sẽ ghi một session rác vào MongoDB. `/health` được đăng ký trước middleware session. Upload chỉ nhận `jpg/png/webp`, tối đa 5MB, đổi tên file ngẫu nhiên.
 - Kiểm tra quyền sở hữu (seller ↔ shop, buyer ↔ order) ở mọi thao tác sửa/xóa.
 - Tài khoản bị khóa thì không đăng nhập được.
-- Không commit `.env`. Chỉ commit `.env.example`.
+- `.env` **được commit** theo quyết định của chủ dự án (2026-12-03), để người clone chạy được ngay. Hệ quả là `SESSION_SECRET` trong repo là công khai. Khi triển khai thật phải đổi secret và bỏ `.env` khỏi git.
 
 ## 10. Biến môi trường (`.env.example`)
-Chép `.env.example` thành `.env` và đổi `SESSION_SECRET`. `SERVER_NAME` do docker-compose đặt cho từng container.
+Repo đã có sẵn `.env`; `.env.example` là bản mẫu. `SERVER_NAME` do docker-compose đặt cho từng container.
 ```
 NODE_ENV=production
 PORT=3000
@@ -250,6 +250,8 @@ LB_PORT=8088
 docker compose up -d --build                     # build và chạy toàn bộ hệ thống -> http://localhost:8088
 docker compose exec web1 npm run seed            # tạo dữ liệu mẫu (chỉ khi DB trống)
 docker compose exec web1 npm run seed:reset      # xóa sạch và tạo lại dữ liệu mẫu
+bash database/restore.sh                         # nạp DB + ảnh từ bản export trong repo (database/)
+bash database/export.sh                          # xuất DB + ảnh hiện tại vào database/ để commit
 docker compose ps                                # trạng thái các container
 docker compose logs -f web1                      # log 1 web server
 docker compose exec mongo1 mongosh --eval "rs.status().members.map(m => m.name + ' ' + m.stateStr)"
