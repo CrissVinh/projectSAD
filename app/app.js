@@ -9,7 +9,7 @@ const { loadUser } = require('./core/middlewares/auth');
 const { setLocals } = require('./core/middlewares/locals');
 const { notFound, errorHandler } = require('./core/middlewares/errorHandler');
 const routes = require('./routes');
-const { health } = require('./controllers/buyer/homeController');
+const { health } = require('./controllers/HomeController');
 
 module.exports = function createApp() {
   const app = express();
@@ -18,7 +18,7 @@ module.exports = function createApp() {
   app.set('view engine', 'ejs');
   app.set('views', path.join(__dirname, 'views'));
   app.use(expressLayouts);
-  app.set('layout', '_layouts/main');
+  app.set('layout', 'layouts/main');
 
   // Cho biết server nào xử lý request (demo cân bằng tải)
   app.use((req, res, next) => {

@@ -29,7 +29,7 @@ function requireRole(...roles) {
   return (req, res, next) => {
     if (!req.user) return requireLogin(req, res, next);
     if (roles.includes(req.user.role)) return next();
-    res.status(403).render('_errors/403', { title: 'Không có quyền truy cập' });
+    res.status(403).render('errors/403', { title: 'Không có quyền truy cập' });
   };
 }
 

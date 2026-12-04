@@ -236,11 +236,14 @@ Các web server và MongoDB chưa khởi động xong. Đợi `docker compose ps
 │   └── mongo/init-replica.sh # khởi tạo replica set rs0
 └── app/                      # ứng dụng Node.js (1 image dùng cho cả 5 web server)
     ├── models/               # M: MODEL, dữ liệu + quy tắc nghiệp vụ
-    ├── views/                # V: VIEW, template EJS
-    │   ├── buyer/  seller/  admin/  auth/
-    │   └── _layouts/  _partials/  _errors/   (phần dùng chung)
-    ├── controllers/          # C: CONTROLLER, nhận request, gọi model, trả view
-    │   └── buyer/  seller/  admin/  auth/
+    ├── views/                # V: VIEW, template EJS, chia theo đối tượng
+    │   ├── auth/  home/  products/  cart/  orders/  payments/
+    │   ├── dashboard/  users/  categories/  refunds/
+    │   └── layouts/  partials/  errors/   (phần dùng chung)
+    ├── controllers/          # C: CONTROLLER, 1 file cho mỗi đối tượng
+    │   ├── AuthController.js  HomeController.js  ProductController.js
+    │   ├── CartController.js  OrderController.js  PaymentController.js
+    │   └── DashboardController.js  UserController.js  CategoryController.js  RefundController.js
     ├── routes/               # ánh xạ URL tới controller
     ├── core/                 # phụ trợ: config, middlewares, validators, utils, services (SePay)
     ├── database/seed.js      # dữ liệu mẫu

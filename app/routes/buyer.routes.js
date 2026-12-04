@@ -1,9 +1,10 @@
 const express = require('express');
 const router = express.Router();
-const home = require('../controllers/buyer/homeController');
-const product = require('../controllers/buyer/productController');
-const cart = require('../controllers/buyer/cartController');
-const order = require('../controllers/buyer/orderController');
+const home = require('../controllers/HomeController');
+const product = require('../controllers/ProductController');
+const cart = require('../controllers/CartController');
+const order = require('../controllers/OrderController');
+const payment = require('../controllers/PaymentController');
 const v = require('../core/validators');
 const { requireRole } = require('../core/middlewares/auth');
 
@@ -28,13 +29,13 @@ const webhookJson = express.json({ limit: '20kb' });
 // JSON hỏng thì trả 400 dạng JSON (không render trang lỗi HTML cho máy gọi)
 const parseWebhook = (req, res, next) =>
   webhookJson(req, res, (err) => (err ? res.status(400).json({ success: false, message: 'JSON không hợp lệ' }) : next()));
-router.post('/payment/sepay/webhook', parseWebhook, order.sepayWebhook);
-router.get('/payment/:groupId', buyer, order.showPayment);
-router.get('/payment/:groupId/status', buyer, order.paymentStatus);
+router.post('/payment/sepay/webhook', parseWebhook, payment.sepayWebhook);
+router.get('/payment/:groupId', buyer, payment.showBankTransfer);
+router.get('/payment/:groupId/status', buyer, payment.status);
 
 // Đơn hàng của tôi
 router.get('/orders', buyer, order.myOrders);
-router.get('/orders/:id', buyer, order.orderDetail);
-router.post('/orders/:id/cancel', buyer, order.cancel);
+router.get('/orders/:id', buyer, order.myOrderDetail);
+router.post('/orders/:id/cancel', buyer, order.cancelByBuyer);
 
 module.exports = router;

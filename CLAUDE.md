@@ -150,28 +150,41 @@ projectSAD/
     │   │                         #   updateDetails, removeOwned, toggleHidden
     │   ├── Cart.js               #   loadForUser, addProduct, updateQuantity, groupByShop,
     │   │                         #   summary, assertReadyForCheckout
+    │   ├── BankTransaction.js    #   record, totalReceived, syncFromSePay (giao dịch tiền vào)
     │   └── Order.js              #   createFromCart, bankTransferInfo, checkBankPayment,
     │                             #   applyBankPayment, handleSePayWebhook, markRefunded, cancelByBuyer,
     │                             #   updateStatusBySeller, statsForShop
-    ├── views/                    # ███ V — VIEW: template EJS, chỉ hiển thị
-    │   ├── buyer/                #   home, product-list, product-detail, cart, checkout, payment, orders, order-detail
-    │   ├── seller/               #   dashboard, products, product-form, orders, order-detail
-    │   ├── admin/                #   users, products, categories
+    ├── views/                    # ███ V — VIEW: template EJS, chỉ hiển thị (chia theo đối tượng)
     │   ├── auth/                 #   login, register
-    │   ├── _layouts/             #   main (người mua), seller, admin
-    │   ├── _partials/            #   head, header, footer, sidebar, flash, form-errors, product-card, pagination, order-status
-    │   └── _errors/              #   403, 404, 500
-    ├── controllers/              # ███ C — CONTROLLER: nhận request → gọi Model → render
-    │   ├── buyer/                #   homeController, productController, cartController, orderController
-    │   ├── seller/               #   dashboardController, productController, orderController
-    │   ├── admin/                #   userController, productController, categoryController
-    │   └── auth/                 #   authController
-    ├── routes/                   # URL → middleware → controller
+    │   ├── home/                 #   index (trang chủ)
+    │   ├── products/             #   list, detail (người mua) · seller-list, form (chủ shop) · admin-list (admin)
+    │   ├── cart/                 #   index
+    │   ├── orders/               #   checkout, list, detail (người mua) · seller-list, seller-detail (chủ shop)
+    │   ├── payments/             #   bank-transfer (mã VietQR)
+    │   ├── dashboard/            #   index (tổng quan chủ shop)
+    │   ├── users/                #   index (admin)
+    │   ├── categories/           #   index (admin)
+    │   ├── refunds/              #   index (admin)
+    │   ├── layouts/              #   main (người mua), seller, admin
+    │   ├── partials/             #   head, header, footer, sidebar, flash, form-errors, product-card, pagination, order-status
+    │   └── errors/               #   403, 404, 500
+    ├── controllers/              # ███ C — CONTROLLER: nhận request → gọi Model → render (1 file / đối tượng)
+    │   ├── AuthController.js     #   đăng ký, đăng nhập, đăng xuất
+    │   ├── HomeController.js     #   trang chủ, /health
+    │   ├── ProductController.js  #   list, detail · sellerList, showCreate/create, showEdit/update, remove · adminList, toggleHide
+    │   ├── CartController.js     #   show, add, update, remove
+    │   ├── OrderController.js    #   showCheckout, placeOrder, myOrders, myOrderDetail, cancelByBuyer · sellerList, sellerDetail, updateStatus
+    │   ├── PaymentController.js  #   showBankTransfer, status, sepayWebhook
+    │   ├── DashboardController.js
+    │   ├── UserController.js     #   admin: list, toggleLock
+    │   ├── CategoryController.js #   admin: list, create, remove
+    │   └── RefundController.js   #   admin: list, markDone
+    ├── routes/                   # URL → middleware (phân quyền) → controller, nhóm theo khu vực URL
     │   ├── index.js
-    │   ├── buyer.routes.js
-    │   ├── seller.routes.js
-    │   ├── admin.routes.js
-    │   └── auth.routes.js
+    │   ├── auth.routes.js        #   /register, /login, /logout
+    │   ├── buyer.routes.js       #   /, /products, /cart, /checkout, /payment, /orders
+    │   ├── seller.routes.js      #   /seller/* (requireRole seller + loadMyShop)
+    │   └── admin.routes.js       #   /admin/* (requireRole admin)
     ├── core/                     # phụ trợ (không thuộc M/V/C)
     │   ├── config/               #   env.js, db.js (replica set), session.js (connect-mongo)
     │   ├── middlewares/          #   auth, locals, shop (loadMyShop), upload (multer), validate, errorHandler
@@ -188,8 +201,10 @@ projectSAD/
     └── package.json
 ```
 
-Quy ước đặt tên: `views/<role>/` và `controllers/<role>/` dùng cùng tên vai trò (`buyer`, `seller`, `admin`, `auth`).
-Thư mục bắt đầu bằng `_` trong `views/` là phần dùng chung, không phải trang riêng.
+Quy ước: mỗi đối tượng có 1 controller `<Đối tượng>Controller.js` và 1 thư mục view cùng tên số nhiều (`ProductController` ↔ `views/products/`).
+Trang dành riêng cho chủ shop / admin đặt tiền tố `seller-` / `admin-` (ví dụ `products/seller-list.ejs`), hàm controller tương ứng là `sellerList`, `adminList`.
+`views/layouts/`, `views/partials/`, `views/errors/` là phần dùng chung, không phải trang riêng.
+Phân quyền vẫn nằm ở routes (theo khu vực URL), nên một controller có thể phục vụ nhiều vai trò.
 
 ### Quy tắc phân tầng MVC (bắt buộc)
 - **Model** (`models/`): schema, validation dữ liệu, truy vấn và **mọi quy tắc nghiệp vụ** (tồn kho, tách đơn theo shop, chuyển trạng thái, quyền sở hữu, transaction). Vi phạm nghiệp vụ thì ném `BusinessError` (`core/utils/errors.js`). **Không** biết gì về `req`/`res`/session/flash.
@@ -325,7 +340,7 @@ Vận chuyển / phí ship, khuyến mãi / mã giảm giá, chat, đánh giá s
 
 ## 14. Quy ước code
 - JavaScript (CommonJS hoặc ESM, chọn một và thống nhất ở giai đoạn 2), async/await, không dùng callback lồng nhau.
-- Tên file: model `PascalCase.js`, controller `camelCaseController.js`, view `kebab-case.ejs`.
+- Tên file: model `PascalCase.js`, controller `PascalCaseController.js`, view `kebab-case.ejs`.
 - Lỗi được gom về middleware `errorHandler`, render `errors/500.ejs`.
 - Dùng flash message để báo kết quả thao tác cho người dùng.
 - Commit nhỏ, mỗi commit một việc rõ ràng.
