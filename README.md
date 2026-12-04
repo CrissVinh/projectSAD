@@ -81,7 +81,14 @@ Cả hai cách đều tạo tài khoản mẫu (mục 3), 6 danh mục và 24 s�
 
 Bạn cũng có thể tự đăng ký tài khoản mới tại `/register`, chọn "Mua hàng" hoặc "Bán hàng". Tài khoản admin chỉ được tạo qua seed.
 
-**Thanh toán online là giả lập:** nhập số thẻ bất kỳ gồm 16 chữ số (ví dụ `4111 1111 1111 1111`), hạn dạng `MM/YY` (ví dụ `12/28`) và CVV 3 chữ số.
+**Thanh toán bằng ví MoMo (môi trường test, không trừ tiền thật):**
+1. Lúc đặt hàng, chọn **Ví MoMo**, rồi bấm **Thanh toán qua MoMo**. Trình duyệt chuyển sang trang MoMo có mã QR.
+2. Cài app **MoMo bản test (UAT)** lên điện thoại theo hướng dẫn tại [developers.momo.vn](https://developers.momo.vn) (mục hướng dẫn test), đăng nhập tài khoản test, rồi quét mã QR.
+3. Thanh toán xong, MoMo đưa bạn về T7shop và đơn chuyển sang "Đã thanh toán". Nếu chưa trả hoặc bấm hủy, đơn vẫn còn nút **Thanh toán ngay** để trả lại sau.
+
+Chủ shop hủy một đơn đã thanh toán MoMo thì T7shop tự gọi MoMo hoàn tiền đơn đó.
+
+> Nếu đổi `LB_PORT`, phải đổi `PUBLIC_URL` trong `.env` theo, vì MoMo dựa vào địa chỉ này để đưa người mua quay về.
 
 ## 4. Kiểm tra hệ thống đang chạy
 
@@ -164,7 +171,7 @@ docker compose start mongo1
 | Export dữ liệu hiện tại vào repo (để commit) | `bash database/export.sh` |
 | Vào MongoDB shell | `docker compose exec mongo1 mongosh t7shop` |
 | Xóa **toàn bộ** dữ liệu, ảnh và session | `docker compose down -v` |
-| Đổi cổng truy cập | Sửa `LB_PORT` trong `.env`, rồi chạy `docker compose up -d` |
+| Đổi cổng truy cập | Sửa `LB_PORT` và `PUBLIC_URL` trong `.env`, rồi chạy `docker compose up -d` |
 
 ## 7. Xử lý sự cố
 
@@ -221,7 +228,7 @@ Các web server và MongoDB chưa khởi động xong. Đợi `docker compose ps
     ├── controllers/          # C: CONTROLLER, nhận request, gọi model, trả view
     │   └── buyer/  seller/  admin/  auth/
     ├── routes/               # ánh xạ URL tới controller
-    ├── core/                 # phụ trợ: config, middlewares, validators, utils
+    ├── core/                 # phụ trợ: config, middlewares, validators, utils, services (MoMo)
     ├── database/seed.js      # dữ liệu mẫu
     ├── public/               # CSS, JS, ảnh tĩnh
     ├── app.js                # cấu hình Express
@@ -230,7 +237,7 @@ Các web server và MongoDB chưa khởi động xong. Đợi `docker compose ps
 
 ## 9. Chức năng
 
-**Người mua:** đăng ký và đăng nhập; tìm kiếm, lọc theo danh mục, sắp xếp; xem chi tiết sản phẩm; quản lý giỏ hàng; đặt hàng (giỏ có hàng của nhiều shop thì tự tách thành nhiều đơn); thanh toán COD hoặc online giả lập; theo dõi và hủy đơn.
+**Người mua:** đăng ký và đăng nhập; tìm kiếm, lọc theo danh mục, sắp xếp; xem chi tiết sản phẩm; quản lý giỏ hàng; đặt hàng (giỏ có hàng của nhiều shop thì tự tách thành nhiều đơn); thanh toán COD hoặc ví MoMo (môi trường test); theo dõi và hủy đơn.
 
 **Chủ shop:** xem trang tổng quan (thống kê đơn, doanh thu); thêm, sửa, xóa sản phẩm và upload tối đa 5 ảnh mỗi sản phẩm; xử lý đơn theo thứ tự chờ xác nhận → đã xác nhận → đang giao → đã giao.
 

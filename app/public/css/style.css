@@ -139,3 +139,17 @@ body.t7-dash { display: flex; min-height: 100vh; background: #f3f4f6; }
   width: min(380px, calc(100vw - 2rem));
 }
 .t7-flash-stack .alert { margin-bottom: .5rem; }
+
+/* Nhận diện MoMo */
+.t7-momo-badge {
+  display: inline-block;
+  padding: .1rem .45rem;
+  border-radius: .35rem;
+  background: #a50064;
+  color: #fff;
+  font-size: .75em;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.btn-momo { background: #a50064; border-color: #a50064; color: #fff; font-weight: 600; }
+.btn-momo:hover, .btn-momo:focus { background: #8a0054; border-color: #8a0054; color: #fff; }

@@ -41,7 +41,7 @@ const checkout = [
   body('phone').trim().matches(PHONE_RE).withMessage('Số điện thoại không hợp lệ.'),
   body('address').trim().notEmpty().withMessage('Vui lòng nhập địa chỉ giao hàng.').isLength({ max: 300 }),
   body('note').trim().isLength({ max: 500 }).withMessage('Ghi chú tối đa 500 ký tự.'),
-  body('paymentMethod').isIn(['cod', 'online_mock']).withMessage('Vui lòng chọn phương thức thanh toán.'),
+  body('paymentMethod').isIn(['cod', 'momo']).withMessage('Vui lòng chọn phương thức thanh toán.'),
 ];
 
 const category = [
@@ -57,14 +57,5 @@ const category = [
     .withMessage('Tên danh mục phải chứa ít nhất một chữ cái hoặc chữ số.'),
 ];
 
-const mockPayment = [
-  body('cardNumber')
-    .customSanitizer((v) => String(v || '').replace(/\s+/g, ''))
-    .matches(/^\d{16}$/)
-    .withMessage('Số thẻ phải gồm 16 chữ số.'),
-  body('cardName').trim().notEmpty().withMessage('Vui lòng nhập tên chủ thẻ.'),
-  body('expiry').trim().matches(/^(0[1-9]|1[0-2])\/\d{2}$/).withMessage('Ngày hết hạn có dạng MM/YY.'),
-  body('cvv').trim().matches(/^\d{3}$/).withMessage('CVV gồm 3 chữ số.'),
-];
 
-module.exports = { register, login, product, checkout, category, mockPayment };
+module.exports = { register, login, product, checkout, category };
