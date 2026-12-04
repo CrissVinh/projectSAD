@@ -1,6 +1,6 @@
 // Tự submit form khi đổi select / số lượng
 document.querySelectorAll('[data-autosubmit]').forEach((el) => {
-  el.addEventListener('change', () => el.form && el.form.submit());
+  el.addEventListener('change', () => el.form && el.form.requestSubmit());
 });
 
 // Hộp thoại xác nhận cho các thao tác quan trọng
@@ -38,4 +38,39 @@ document.querySelectorAll('input[type=file][data-preview]').forEach((input) => {
       box.appendChild(img);
     });
   });
+});
+
+// Giữ nguyên vị trí cuộn sau thao tác (thêm giỏ, sửa số lượng, đổi trạng thái...).
+// Form POST -> server redirect về lại trang -> trình duyệt mặc định cuộn lên đầu.
+// Lưu vị trí khi submit; chỉ khôi phục khi trang mở ra do redirect về đúng URL đó,
+// nên trang render lại kèm lỗi validate (không redirect) vẫn hiện từ đầu để thấy lỗi.
+(() => {
+  const KEY = 't7-scroll';
+  const here = () => location.pathname + location.search;
+
+  document.addEventListener('submit', (e) => {
+    if (e.defaultPrevented) return; // người dùng bấm "Hủy" ở hộp thoại xác nhận
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify({ url: here(), y: window.scrollY, t: Date.now() }));
+    } catch (_) { /* sessionStorage bị chặn: bỏ qua */ }
+  });
+
+  let saved = null;
+  try {
+    saved = JSON.parse(sessionStorage.getItem(KEY));
+    sessionStorage.removeItem(KEY);
+  } catch (_) { return; }
+  const nav = performance.getEntriesByType('navigation')[0];
+  const redirected = nav ? nav.redirectCount > 0 : true;
+  if (!saved || saved.url !== here() || !redirected || Date.now() - saved.t > 30000) return;
+
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  const restore = () => window.scrollTo(0, saved.y);
+  restore();
+  window.addEventListener('load', restore, { once: true }); // ảnh tải xong làm trang cao hơn
+})();
+
+// Thông báo thành công tự ẩn sau 4 giây
+document.querySelectorAll('.alert[data-autohide]').forEach((el) => {
+  setTimeout(() => window.bootstrap && bootstrap.Alert.getOrCreateInstance(el).close(), 4000);
 });

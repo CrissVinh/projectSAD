@@ -129,3 +129,13 @@ body.t7-dash { display: flex; min-height: 100vh; background: #f3f4f6; }
   .t7-sidebar .nav { flex-direction: row !important; overflow-x: auto; }
   .t7-sidebar .mt-auto { display: none; }
 }
+
+/* Thông báo flash nổi ở góc phải, luôn thấy dù trang đang cuộn ở đâu */
+.t7-flash-stack {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 1080;
+  width: min(380px, calc(100vw - 2rem));
+}
+.t7-flash-stack .alert { margin-bottom: .5rem; }
