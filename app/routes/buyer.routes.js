@@ -23,11 +23,14 @@ router.post('/cart/remove', buyer, cart.remove);
 // Đặt hàng & thanh toán
 router.get('/checkout', buyer, order.showCheckout);
 router.post('/checkout', buyer, v.checkout, order.placeOrder);
-// MoMo: trang quay về sau khi thanh toán, và IPN (MoMo gọi server-to-server, không có session)
-router.get('/payment/momo/return', buyer, order.momoReturn);
-router.post('/payment/momo/ipn', express.json({ limit: '20kb' }), order.momoIpn);
+// Chuyển khoản VietQR: trang hiện mã QR + API trạng thái; webhook SePay gọi server-to-server (không có session)
+const webhookJson = express.json({ limit: '20kb' });
+// JSON hỏng thì trả 400 dạng JSON (không render trang lỗi HTML cho máy gọi)
+const parseWebhook = (req, res, next) =>
+  webhookJson(req, res, (err) => (err ? res.status(400).json({ success: false, message: 'JSON không hợp lệ' }) : next()));
+router.post('/payment/sepay/webhook', parseWebhook, order.sepayWebhook);
 router.get('/payment/:groupId', buyer, order.showPayment);
-router.post('/payment/:groupId', buyer, order.pay);
+router.get('/payment/:groupId/status', buyer, order.paymentStatus);
 
 // Đơn hàng của tôi
 router.get('/orders', buyer, order.myOrders);

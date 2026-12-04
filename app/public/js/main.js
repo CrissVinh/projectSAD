@@ -74,3 +74,37 @@ document.querySelectorAll('input[type=file][data-preview]').forEach((input) => {
 document.querySelectorAll('.alert[data-autohide]').forEach((el) => {
   setTimeout(() => window.bootstrap && bootstrap.Alert.getOrCreateInstance(el).close(), 4000);
 });
+
+// Nút sao chép (số tài khoản, số tiền, nội dung chuyển khoản)
+document.querySelectorAll('[data-copy]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(btn.dataset.copy);
+      const icon = btn.querySelector('i');
+      icon.className = 'bi bi-check2 text-success';
+      setTimeout(() => (icon.className = 'bi bi-copy'), 1500);
+    } catch (_) { /* trình duyệt chặn clipboard */ }
+  });
+});
+
+// Trang chuyển khoản: hỏi server mỗi 5 giây, nhận đủ tiền thì chuyển sang danh sách đơn
+(() => {
+  const box = document.getElementById('bank-transfer');
+  if (!box || !box.dataset.autoCheck) return;
+  const state = document.getElementById('pay-state');
+  let tries = 0;
+  const tick = async () => {
+    if (document.hidden) return setTimeout(tick, 5000); // tab ẩn thì tạm dừng
+    try {
+      const res = await fetch(box.dataset.statusUrl, { headers: { Accept: 'application/json' } });
+      const data = await res.json();
+      if (data.paid) {
+        state.innerHTML = '<div class="alert alert-success py-2 mb-0"><i class="bi bi-check-circle me-1"></i>Đã nhận tiền! Đang chuyển trang…</div>';
+        return setTimeout(() => location.assign('/orders'), 1500);
+      }
+      if (data.received !== Number(box.dataset.received)) return location.reload(); // nhận thêm tiền nhưng chưa đủ: hiện số còn thiếu
+    } catch (_) { /* lỗi mạng: thử lại lần sau */ }
+    if (++tries < 360) setTimeout(tick, 5000); // tối đa ~30 phút
+  };
+  setTimeout(tick, 5000);
+})();

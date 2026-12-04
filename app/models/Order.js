@@ -2,7 +2,9 @@ const crypto = require('crypto');
 const mongoose = require('mongoose');
 const { BusinessError } = require('../core/utils/errors');
 const { runInTransaction } = require('../core/utils/transaction');
-const momo = require('../core/services/momo');
+const sepay = require('../core/services/sepay');
+require('./BankTransaction');
+const { vietqr } = require('../core/config/env');
 
 const ORDER_STATUSES = ['pending', 'confirmed', 'shipping', 'delivered', 'cancelled'];
 
@@ -38,14 +40,11 @@ const orderSchema = new mongoose.Schema(
       address: { type: String, required: true },
     },
     note: { type: String, default: '', maxlength: 500 },
-    paymentMethod: { type: String, enum: ['cod', 'momo'], required: true },
-    paymentStatus: { type: String, enum: ['unpaid', 'paid', 'refunded'], default: 'unpaid' },
-    // Thông tin giao dịch MoMo (các đơn cùng paymentGroup dùng chung 1 giao dịch)
-    momo: {
-      orderId: { type: String, index: true }, // mã giao dịch gửi MoMo (lần thanh toán gần nhất)
-      transId: String, // mã giao dịch MoMo trả về khi thanh toán thành công
-      refundTransId: String, // mã giao dịch hoàn tiền
-    },
+    paymentMethod: { type: String, enum: ['cod', 'vietqr'], required: true },
+    // refund_pending: đơn chuyển khoản đã bị hủy, chờ admin chuyển trả tiền rồi xác nhận
+    paymentStatus: { type: String, enum: ['unpaid', 'paid', 'refund_pending', 'refunded'], default: 'unpaid' },
+    // Mã thanh toán ghi trong nội dung chuyển khoản (các đơn cùng paymentGroup dùng chung 1 mã)
+    paymentCode: { type: String, index: true },
     status: { type: String, enum: ORDER_STATUSES, default: 'pending', index: true },
   },
   { timestamps: true }
@@ -58,7 +57,7 @@ orderSchema.virtual('canBuyerCancel').get(function () {
   return this.status === 'pending' && this.paymentStatus === 'unpaid';
 });
 orderSchema.virtual('needsOnlinePayment').get(function () {
-  return this.paymentMethod === 'momo' && this.paymentStatus === 'unpaid' && this.status !== 'cancelled';
+  return this.paymentMethod === 'vietqr' && this.paymentStatus === 'unpaid' && this.status !== 'cancelled';
 });
 orderSchema.set('toObject', { virtuals: true });
 orderSchema.set('toJSON', { virtuals: true });
@@ -74,14 +73,14 @@ orderSchema.methods.nextStatuses = function () {
   return NEXT_STATUS[this.status] || [];
 };
 
-// Hủy đơn, hoàn lại tồn kho; đơn đã thanh toán thì chuyển sang "đã hoàn tiền" (gọi bên trong transaction)
+// Hủy đơn, hoàn lại tồn kho; đơn đã chuyển khoản thì chuyển sang "chờ hoàn tiền" (gọi bên trong transaction)
 orderSchema.methods.cancel = async function (session) {
   const Product = mongoose.model('Product');
   for (const item of this.items) {
     if (item.product) await Product.increaseStock(item.product, item.quantity, session);
   }
   this.status = 'cancelled';
-  if (this.paymentStatus === 'paid') this.paymentStatus = 'refunded';
+  if (this.paymentStatus === 'paid') this.paymentStatus = 'refund_pending';
   await this.save({ session });
 };
 
@@ -93,6 +92,8 @@ orderSchema.statics.createFromCart = async function (buyerId, { fullName, phone,
   const Cart = mongoose.model('Cart');
   const Product = mongoose.model('Product');
   const paymentGroup = crypto.randomUUID();
+  if (paymentMethod === 'vietqr' && !vietqr.enabled) throw new BusinessError('Chuyển khoản VietQR chưa được cấu hình.');
+  const paymentCode = paymentMethod === 'vietqr' ? await this.newPaymentCode() : undefined;
 
   await runInTransaction(async (session) => {
     const cart = await Cart.findOne({ user: buyerId }).session(session);
@@ -118,6 +119,7 @@ orderSchema.statics.createFromCart = async function (buyerId, { fullName, phone,
           shippingAddress: { fullName, phone, address },
           note,
           paymentMethod,
+          paymentCode,
         });
       }
       const order = orders.get(key);
@@ -138,91 +140,99 @@ orderSchema.statics.findPayableGroup = function (buyerId, paymentGroup) {
   return this.find({
     buyer: buyerId,
     paymentGroup: String(paymentGroup),
-    paymentMethod: 'momo',
+    paymentMethod: 'vietqr',
     paymentStatus: 'unpaid',
     status: { $ne: 'cancelled' },
   }).populate('shop', 'name');
 };
 
-// Hoàn tiền MoMo cho 1 đơn đã thanh toán (gọi NGOÀI transaction vì là request ra ngoài)
-async function refundMomo(order) {
-  try {
-    return await momo.refund({
-      transId: order.momo.transId,
-      amount: order.totalAmount,
-      description: `Hoan tien don ${order.code}`,
-    });
-  } catch (err) {
-    if (err instanceof momo.MomoError) throw new BusinessError(`Hoàn tiền MoMo thất bại: ${err.message}`);
-    throw err;
+// Mã thanh toán mới: tiền tố + 8 chữ số, không trùng đơn nào
+orderSchema.statics.newPaymentCode = async function () {
+  for (;;) {
+    const code = vietqr.codePrefix + String(crypto.randomInt(0, 1e8)).padStart(8, '0');
+    if (!(await this.exists({ paymentCode: code }))) return code;
   }
-}
+};
 
-// Bắt đầu thanh toán MoMo cho cả nhóm đơn: tạo 1 giao dịch, trả về payUrl để chuyển người mua sang MoMo
-orderSchema.statics.startMomoPayment = async function (buyerId, paymentGroup) {
+// Thông tin để hiện trang chuyển khoản cho 1 nhóm đơn của người mua
+orderSchema.statics.bankTransferInfo = async function (buyerId, paymentGroup) {
   const orders = await this.findPayableGroup(buyerId, paymentGroup);
-  if (!orders.length) throw new BusinessError('Không có đơn hàng nào cần thanh toán.');
-  const amount = orders.reduce((s, o) => s + o.totalAmount, 0);
-  if (amount < momo.MIN_AMOUNT || amount > momo.MAX_AMOUNT) {
-    throw new BusinessError('MoMo chỉ nhận thanh toán từ 1.000 ₫ đến 50.000.000 ₫ mỗi lần.');
-  }
-
-  const momoOrderId = momo.newId('T7');
-  try {
-    const { payUrl } = await momo.createPayment({
-      orderId: momoOrderId,
-      amount,
-      orderInfo: `Thanh toan ${orders.length} don hang T7shop: ${orders.map((o) => o.code).join(', ')}`,
-    });
-    await this.updateMany({ _id: { $in: orders.map((o) => o._id) } }, { 'momo.orderId': momoOrderId });
-    return payUrl;
-  } catch (err) {
-    if (err instanceof momo.MomoError) throw new BusinessError(err.message);
-    throw err;
-  }
+  if (!orders.length) return null;
+  const BankTransaction = mongoose.model('BankTransaction');
+  const total = orders.reduce((s, o) => s + o.totalAmount, 0);
+  const paymentCode = orders[0].paymentCode;
+  const received = await BankTransaction.totalReceived(paymentCode);
+  const remaining = Math.max(0, total - received);
+  return {
+    orders,
+    total,
+    received,
+    remaining,
+    paymentCode,
+    bank: vietqr.bank,
+    accountNo: vietqr.accountNo,
+    accountName: vietqr.accountName,
+    qrUrl: sepay.qrImageUrl({ amount: remaining || total, content: paymentCode }),
+    autoCheck: sepay.canPoll(),
+  };
 };
 
-// Xác nhận kết quả thanh toán MoMo (gọi khi người mua quay về hoặc khi MoMo gửi IPN).
-// Luôn hỏi lại MoMo, không tin tham số trên URL. Trả về { paid: true } khi đã thanh toán.
-orderSchema.statics.confirmMomoPayment = async function (momoOrderId) {
-  if (typeof momoOrderId !== 'string' || !momoOrderId) throw new BusinessError('Không tìm thấy giao dịch.');
-  const orders = await this.find({ 'momo.orderId': momoOrderId, paymentMethod: 'momo' });
-  if (!orders.length) throw new BusinessError('Không tìm thấy giao dịch.');
-  if (orders.every((o) => o.paymentStatus !== 'unpaid')) return { paid: true, orders };
-
-  let result;
-  try {
-    result = await momo.queryPayment(momoOrderId);
-  } catch (err) {
-    if (err instanceof momo.MomoError) throw new BusinessError(err.message);
-    throw err;
-  }
-  if (result.resultCode !== 0) return { paid: false, message: result.message, orders };
-
-  const expected = orders.reduce((s, o) => s + o.totalAmount, 0);
-  if (Number(result.amount) !== expected) throw new BusinessError('Số tiền giao dịch MoMo không khớp với đơn hàng.');
-
-  const transId = String(result.transId);
-  // Cập nhật có điều kiện để IPN và trang quay về chạy cùng lúc cũng không xử lý 2 lần
+// Đã nhận đủ tiền cho mã thanh toán thì đánh dấu các đơn còn hiệu lực là đã thanh toán
+orderSchema.statics.applyBankPayment = async function (paymentCode) {
+  if (!paymentCode) return;
+  const BankTransaction = mongoose.model('BankTransaction');
+  const orders = await this.find({ paymentCode, paymentMethod: 'vietqr' });
+  const active = orders.filter((o) => o.status !== 'cancelled');
+  if (!active.some((o) => o.paymentStatus === 'unpaid')) return;
+  const expected = active.reduce((s, o) => s + o.totalAmount, 0);
+  if ((await BankTransaction.totalReceived(paymentCode)) < expected) return; // chuyển thiếu: chờ chuyển thêm
   await this.updateMany(
-    { 'momo.orderId': momoOrderId, paymentStatus: 'unpaid' },
-    { paymentStatus: 'paid', 'momo.transId': transId }
+    { paymentCode, paymentMethod: 'vietqr', paymentStatus: 'unpaid', status: { $ne: 'cancelled' } },
+    { paymentStatus: 'paid' }
   );
-
-  // Đơn bị hủy trong lúc người mua đang ở trang MoMo: tiền đã trừ nên hoàn lại ngay
-  for (const o of orders.filter((x) => x.status === 'cancelled')) {
-    const fresh = await this.findById(o._id);
-    if (fresh.paymentStatus !== 'paid') continue;
-    const refundTransId = await refundMomo(fresh);
-    await this.updateOne({ _id: o._id, paymentStatus: 'paid' }, { paymentStatus: 'refunded', 'momo.refundTransId': refundTransId });
-  }
-  return { paid: true, orders };
 };
 
-// MoMo gọi IPN về server: kiểm tra chữ ký rồi xác nhận lại bằng API tra cứu
-orderSchema.statics.handleMomoIpn = async function (body) {
-  if (!momo.verifyResultSignature(body)) throw new BusinessError('Chữ ký MoMo không hợp lệ.');
-  return this.confirmMomoPayment(body.orderId);
+// Trang chuyển khoản hỏi định kỳ: tra cứu SePay (nếu có API token) rồi trả trạng thái nhóm đơn
+orderSchema.statics.checkBankPayment = async function (buyerId, paymentGroup) {
+  const orders = await this.find({ buyer: buyerId, paymentGroup: String(paymentGroup), paymentMethod: 'vietqr' });
+  if (!orders.length) throw new BusinessError('Không tìm thấy đơn hàng.');
+  const BankTransaction = mongoose.model('BankTransaction');
+  try {
+    const codes = await BankTransaction.syncFromSePay();
+    for (const code of codes) await this.applyBankPayment(code);
+  } catch (err) {
+    if (!(err instanceof sepay.SePayError)) throw err;
+    console.warn('[sepay]', err.message);
+  }
+  const paymentCode = orders[0].paymentCode;
+  await this.applyBankPayment(paymentCode);
+  const fresh = await this.find({ _id: { $in: orders.map((o) => o._id) } });
+  const active = fresh.filter((o) => o.status !== 'cancelled');
+  return {
+    paid: active.length > 0 && active.every((o) => o.paymentStatus === 'paid'),
+    received: await BankTransaction.totalReceived(paymentCode),
+    total: active.reduce((s, o) => s + o.totalAmount, 0),
+  };
+};
+
+// SePay gọi webhook khi có giao dịch: kiểm tra API Key, lưu giao dịch tiền vào, cập nhật đơn
+orderSchema.statics.handleSePayWebhook = async function (authHeader, body) {
+  if (!sepay.verifyWebhookAuth(authHeader)) throw new BusinessError('Sai API Key webhook.');
+  if (!body || body.transferType !== 'in') return;
+  const paymentCode = await mongoose.model('BankTransaction').record(sepay.fromWebhook(body));
+  await this.applyBankPayment(paymentCode);
+};
+
+// Admin: các đơn đã hủy đang chờ chuyển trả tiền
+orderSchema.statics.listRefundPending = function () {
+  return this.find({ paymentStatus: 'refund_pending' }).sort('updatedAt').populate('buyer', 'name email phone').populate('shop', 'name');
+};
+
+// Admin xác nhận đã chuyển trả tiền cho người mua
+orderSchema.statics.markRefunded = async function (orderId) {
+  if (!mongoose.isValidObjectId(orderId)) throw new BusinessError('Không tìm thấy đơn hàng.');
+  const r = await this.updateOne({ _id: orderId, paymentStatus: 'refund_pending' }, { paymentStatus: 'refunded' });
+  if (!r.modifiedCount) throw new BusinessError('Đơn này không ở trạng thái chờ hoàn tiền.');
 };
 
 // Người mua hủy đơn: chỉ khi đang chờ xác nhận và chưa thanh toán
@@ -240,29 +250,17 @@ orderSchema.statics.cancelByBuyer = async function (orderId, buyerId) {
 
 // ---------- Chủ shop ----------
 
-// Chuyển trạng thái tuần tự; hủy thì hoàn tồn kho; COD giao xong thì tính là đã thanh toán.
-// Hủy đơn đã thanh toán MoMo: gọi MoMo hoàn tiền trước, thành công mới hủy đơn.
+// Chuyển trạng thái tuần tự; hủy thì hoàn tồn kho (đơn đã chuyển khoản thành "chờ hoàn tiền");
+// COD giao xong thì tính là đã thanh toán
 orderSchema.statics.updateStatusBySeller = async function (orderId, shopId, status) {
   if (!mongoose.isValidObjectId(orderId)) throw new BusinessError('Không tìm thấy đơn hàng.');
-
-  let refundTransId = null;
-  if (status === 'cancelled') {
-    const order = await this.findOne({ _id: orderId, shop: shopId });
-    if (order && order.canTransitionTo('cancelled') && order.paymentStatus === 'paid' && order.paymentMethod === 'momo') {
-      refundTransId = await refundMomo(order);
-    }
-  }
-
   await runInTransaction(async (session) => {
     const order = await this.findOne({ _id: orderId, shop: shopId }).session(session);
     if (!order) throw new BusinessError('Không tìm thấy đơn hàng.');
     if (!this.isValidStatus(status) || !order.canTransitionTo(status)) {
       throw new BusinessError('Không thể chuyển sang trạng thái này.');
     }
-    if (status === 'cancelled') {
-      if (refundTransId) order.momo.refundTransId = refundTransId;
-      return order.cancel(session);
-    }
+    if (status === 'cancelled') return order.cancel(session);
     order.status = status;
     if (status === 'delivered' && order.paymentMethod === 'cod') order.paymentStatus = 'paid';
     await order.save({ session });

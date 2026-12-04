@@ -22,7 +22,7 @@ Claude và mọi thành viên đọc file này trước khi viết code.
 - Xem chi tiết sản phẩm.
 - Giỏ hàng: thêm, sửa số lượng, xóa.
 - Đặt hàng (checkout): nhập địa chỉ, chọn phương thức thanh toán.
-- Thanh toán: **COD** hoặc **ví MoMo** (quét QR, môi trường test của MoMo — xem mục 2.1).
+- Thanh toán: **COD** hoặc **chuyển khoản ngân hàng VietQR**, SePay tự xác nhận đã nhận tiền (xem mục 2.1).
 - Xem lịch sử đơn hàng và trạng thái đơn.
 
 ### Chủ shop (`seller`)
@@ -34,29 +34,32 @@ Claude và mọi thành viên đọc file này trước khi viết code.
 - Quản lý tài khoản người dùng: xem danh sách, khóa / mở khóa.
 - Kiểm soát sản phẩm vi phạm: xem, ẩn / gỡ sản phẩm.
 - Quản lý danh mục sản phẩm.
+- Xác nhận đã hoàn tiền cho đơn chuyển khoản bị hủy.
 
 ### Trạng thái đơn hàng
 `pending` (chờ xác nhận) → `confirmed` (đã xác nhận) → `shipping` (đang giao) → `delivered` (đã giao)
 Có thể chuyển sang `cancelled` (đã hủy) khi đơn đang `pending`:
 - Người mua tự hủy được khi đơn `pending` **và chưa thanh toán**.
-- Chủ shop hủy được khi đơn `pending`. Nếu đơn đã thanh toán MoMo thì gọi API hoàn tiền của MoMo trước; hoàn tiền thành công mới hủy đơn và chuyển `paymentStatus` sang `refunded`.
+- Chủ shop hủy được khi đơn `pending`. Nếu đơn đã chuyển khoản thì `paymentStatus` chuyển sang `refund_pending` (chờ admin chuyển trả rồi xác nhận → `refunded`).
 - Chủ shop chỉ chuyển trạng thái tuần tự (không nhảy cóc). Đơn COD chuyển sang `delivered` thì tự động thành `paid`.
 
 ### Quy tắc nghiệp vụ
 - Giỏ hàng có sản phẩm của nhiều shop thì khi checkout **tách thành nhiều đơn, mỗi shop một đơn**.
 - Đặt hàng thành công thì trừ tồn kho (dùng MongoDB transaction, trừ có điều kiện `stock >= qty` nên không bán vượt tồn kho khi nhiều người mua cùng lúc). Hủy đơn thì hoàn tồn kho.
-- Các đơn tách ra từ cùng một lần checkout dùng chung `paymentGroup`, nên thanh toán MoMo tạo **một** giao dịch cho cả nhóm. Hoàn tiền thì hoàn từng phần theo số tiền của từng đơn.
+- Các đơn tách ra từ cùng một lần checkout dùng chung `paymentGroup`, và chung **một mã thanh toán**: người mua chuyển khoản một lần cho cả nhóm.
 - Lưu giá sản phẩm vào đơn tại thời điểm đặt (snapshot), không tham chiếu giá hiện tại.
 - Sản phẩm bị admin ẩn hoặc hết hàng thì không thể thêm vào giỏ.
 
-### 2.1 Thanh toán MoMo
-- Dùng MoMo API v2, `requestType=captureWallet` (người mua quét QR bằng app MoMo). Mặc định là môi trường **test** `https://test-payment.momo.vn` với bộ key test công khai của MoMo (biến `MOMO_*` trong `.env`).
-- Luồng: checkout → `GET /payment/:groupId` → `POST` tạo giao dịch, chuyển sang `payUrl` của MoMo → MoMo đưa người mua về `PUBLIC_URL/payment/momo/return`.
-- **Không tin tham số trên URL quay về.** Server luôn gọi API tra cứu (`/v2/gateway/api/query`) để xác nhận, và so số tiền với tổng các đơn. Cập nhật có điều kiện (`paymentStatus: 'unpaid'`) để trang quay về và IPN chạy cùng lúc không xử lý 2 lần.
-- IPN `POST /payment/momo/ipn`: kiểm tra chữ ký HMAC rồi cũng xác nhận lại bằng API tra cứu. Chạy trên `localhost` thì MoMo không gọi được IPN, nên trang quay về là đường xác nhận chính.
-- Đơn bị người mua hủy trong lúc đang ở trang MoMo mà tiền vẫn bị trừ thì tự hoàn tiền phần của đơn đó.
-- Request ra MoMo không bao giờ nằm trong MongoDB transaction: gọi hoàn tiền trước, thành công mới chạy transaction hủy đơn.
-- Phần gọi API nằm ở `core/services/momo.js` (ký, gọi, kiểm chữ ký). Quy tắc nghiệp vụ nằm trong `models/Order.js`.
+### 2.1 Chuyển khoản VietQR + SePay
+- Người mua chuyển khoản vào **tài khoản ngân hàng của chủ dự án** bằng mã VietQR (ảnh từ `vietqr.app`, số tiền + nội dung điền sẵn). Quét được bằng mọi app ngân hàng, MoMo, ZaloPay.
+- Mỗi lần checkout có 1 **mã thanh toán** `paymentCode` = `PAYMENT_CODE_PREFIX` + 8 chữ số (ví dụ `T712345678`), dùng làm nội dung chuyển khoản, chung cho cả nhóm đơn.
+- SePay đọc biến động số dư. T7shop nhận giao dịch qua 2 đường, cùng lưu vào `banktransactions` (unique `sepayId`, nên trùng lặp không cộng tiền 2 lần):
+  - **Tra cứu API** (`GET my.sepay.vn/userapi/transactions/list`, `Authorization: Bearer <SEPAY_API_TOKEN>`): trang chuyển khoản hỏi `/payment/:groupId/status` mỗi 5 giây. Cả 5 web server dùng chung **1 lượt tra cứu mỗi 5 giây** nhờ khóa trong collection `sync_states` (không giữ trạng thái trong bộ nhớ). Chạy được trên localhost.
+  - **Webhook** `POST /payment/sepay/webhook` (`Authorization: Apikey <SEPAY_WEBHOOK_KEY>`, trả `{"success": true}`). Cần địa chỉ public.
+- Mã thanh toán tìm trong `code` của SePay hoặc trong nội dung (không phân biệt hoa thường). Tổng tiền đã nhận theo mã ≥ tổng các đơn chưa hủy thì đánh dấu `paid`. Chuyển thiếu thì trang hiện số còn thiếu.
+- Hủy đơn đã chuyển khoản → `refund_pending`. Admin chuyển trả bằng tay rồi bấm "Đã hoàn tiền" ở `/admin/refunds` → `refunded`. SePay chỉ đọc giao dịch, không chuyển tiền được.
+- Thông tin ngân hàng + token nằm trong **`.env.secret` (không commit)**, mẫu ở `.env.secret.example`. Thiếu file thì VietQR tự ẩn. Không có `SEPAY_API_TOKEN` thì không tự tra cứu (chỉ còn webhook).
+- Phần gọi API nằm ở `core/services/sepay.js`. Quy tắc nghiệp vụ nằm trong `models/Order.js` và `models/BankTransaction.js`.
 
 ## 3. Công nghệ
 
@@ -70,7 +73,7 @@ Có thể chuyển sang `cancelled` (đã hủy) khi đơn đang `pending`:
 | Mật khẩu | `bcryptjs` (bản JS thuần của bcrypt, không cần build native trong Docker) |
 | Upload ảnh | `multer`, lưu vào Docker volume dùng chung |
 | Validate input | `express-validator` |
-| Thanh toán | MoMo API v2 (môi trường test), gọi bằng `fetch` có sẵn của Node 22 |
+| Thanh toán | VietQR (ảnh QR từ `vietqr.app`) + SePay (API giao dịch + webhook), gọi bằng `fetch` có sẵn của Node 22 |
 | Load balancer | Nginx (round-robin) |
 | Triển khai | Docker + Docker Compose |
 
@@ -147,8 +150,8 @@ projectSAD/
     │   │                         #   updateDetails, removeOwned, toggleHidden
     │   ├── Cart.js               #   loadForUser, addProduct, updateQuantity, groupByShop,
     │   │                         #   summary, assertReadyForCheckout
-    │   └── Order.js              #   createFromCart, startMomoPayment, confirmMomoPayment,
-    │                             #   handleMomoIpn, cancelByBuyer,
+    │   └── Order.js              #   createFromCart, bankTransferInfo, checkBankPayment,
+    │                             #   applyBankPayment, handleSePayWebhook, markRefunded, cancelByBuyer,
     │                             #   updateStatusBySeller, statsForShop
     ├── views/                    # ███ V — VIEW: template EJS, chỉ hiển thị
     │   ├── buyer/                #   home, product-list, product-detail, cart, checkout, payment, orders, order-detail
@@ -173,7 +176,7 @@ projectSAD/
     │   ├── config/               #   env.js, db.js (replica set), session.js (connect-mongo)
     │   ├── middlewares/          #   auth, locals, shop (loadMyShop), upload (multer), validate, errorHandler
     │   ├── validators/index.js   #   luật express-validator cho từng form
-    │   ├── services/momo.js      #   gọi API MoMo: tạo, tra cứu, hoàn tiền, kiểm chữ ký IPN
+    │   ├── services/sepay.js     #   ảnh VietQR, gọi API giao dịch SePay, kiểm API Key webhook
     │   └── utils/                #   format.js (VNĐ, slugify, backTo/isSafePath), errors.js (BusinessError),
     │                             #   transaction.js (runInTransaction)
     ├── database/seed.js          # dữ liệu mẫu (npm run seed / seed:reset)
@@ -203,9 +206,11 @@ Thư mục bắt đầu bằng `_` trong `views/` là phần dùng chung, không
 | `users` | `name`, `email` (unique), `passwordHash`, `role` (`buyer`/`seller`/`admin`), `phone`, `address`, `isLocked`, timestamps |
 | `shops` | `owner` (ref User, unique), `name`, `description`, timestamps |
 | `categories` | `name` (unique), `slug` |
+| `banktransactions` | `sepayId` (unique), `amount`, `content`, `referenceCode`, `transactionDate`, `paymentCode` — giao dịch tiền vào do SePay báo |
+| `sync_states` | khóa dùng chung cho lượt tra cứu SePay (`lastRunAt`, `lastId`) |
 | `products` | `shop` (ref Shop), `category` (ref Category), `name`, `description`, `price`, `stock`, `images[]`, `status` (`active`/`hidden`), timestamps. Text index trên `name` để tìm kiếm |
 | `carts` | `user` (ref User, unique), `items[]: { product, quantity }` |
-| `orders` | `buyer`, `shop`, `paymentGroup`, `items[]: { product, name, price, image, quantity }` (snapshot), `totalAmount`, `shippingAddress { fullName, phone, address }`, `note`, `paymentMethod` (`cod`/`momo`), `paymentStatus` (`unpaid`/`paid`/`refunded`), `momo { orderId, transId, refundTransId }`, `status`, timestamps |
+| `orders` | `buyer`, `shop`, `paymentGroup`, `items[]: { product, name, price, image, quantity }` (snapshot), `totalAmount`, `shippingAddress { fullName, phone, address }`, `note`, `paymentMethod` (`cod`/`vietqr`), `paymentStatus` (`unpaid`/`paid`/`refund_pending`/`refunded`), `paymentCode`, `status`, timestamps |
 | `sessions` | do `connect-mongo` tự quản lý |
 
 ## 7. Routes chính
@@ -218,8 +223,8 @@ Thư mục bắt đầu bằng `_` trong `views/` là phần dùng chung, không
 | | `GET /products/:id` | Chi tiết sản phẩm |
 | | `GET /cart`, `POST /cart/add`, `POST /cart/update`, `POST /cart/remove` | Giỏ hàng |
 | | `GET /checkout`, `POST /checkout` | Đặt hàng |
-| | `GET /payment/:groupId`, `POST /payment/:groupId` | Thanh toán MoMo cho cả nhóm đơn của 1 lần checkout |
-| | `GET /payment/momo/return`, `POST /payment/momo/ipn` | MoMo đưa người mua quay về / MoMo báo kết quả (IPN) |
+| | `GET /payment/:groupId`, `GET /payment/:groupId/status` | Trang chuyển khoản VietQR cho cả nhóm đơn / trạng thái (JSON, trang tự hỏi 5 giây một lần) |
+| | `POST /payment/sepay/webhook` | SePay báo giao dịch (không cần đăng nhập, xác thực bằng API Key) |
 | | `GET /orders`, `GET /orders/:id`, `POST /orders/:id/cancel` | Đơn của tôi |
 | Seller | `GET /seller` | Dashboard |
 | | `GET /seller/products`, `GET/POST /seller/products/new`, `GET/POST /seller/products/:id/edit`, `POST /seller/products/:id/delete` | CRUD sản phẩm |
@@ -227,6 +232,7 @@ Thư mục bắt đầu bằng `_` trong `views/` là phần dùng chung, không
 | Admin | `GET /admin/users`, `POST /admin/users/:id/lock` | Quản lý tài khoản (bật/tắt khóa; không khóa được admin) |
 | | `GET /admin/products`, `POST /admin/products/:id/hide` | Kiểm soát sản phẩm (bật/tắt ẩn) |
 | | `GET/POST /admin/categories`, `POST /admin/categories/:id/delete` | Danh mục |
+| | `GET /admin/refunds`, `POST /admin/refunds/:id/done` | Đơn chuyển khoản bị hủy chờ hoàn tiền |
 | Hệ thống | `GET /health` | Health check cho load balancer |
 
 ## 8. UX/UI (tham khảo Amazon, giữ đơn giản)
@@ -246,6 +252,7 @@ Thư mục bắt đầu bằng `_` trong `views/` là phần dùng chung, không
 - Kiểm tra quyền sở hữu (seller ↔ shop, buyer ↔ order) ở mọi thao tác sửa/xóa.
 - Tài khoản bị khóa thì không đăng nhập được.
 - `.env` **được commit** theo quyết định của chủ dự án (2026-12-03), để người clone chạy được ngay. Hệ quả là `SESSION_SECRET` trong repo là công khai. Khi triển khai thật phải đổi secret và bỏ `.env` khỏi git.
+- Thông tin ngân hàng và `SEPAY_API_TOKEN` chỉ nằm trong `.env.secret` (đã có trong `.gitignore`), **không bao giờ** đưa vào `.env` hay commit. Webhook SePay so API Key bằng `timingSafeEqual`.
 
 ## 10. Biến môi trường (`.env.example`)
 Repo đã có sẵn `.env`; `.env.example` là bản mẫu. `SERVER_NAME` do docker-compose đặt cho từng container.
@@ -256,11 +263,15 @@ MONGO_URI=mongodb://mongo1:27017,mongo2:27017/t7shop?replicaSet=rs0
 SESSION_SECRET=change_me_to_a_long_random_string
 UPLOAD_DIR=/app/uploads
 LB_PORT=8088
-PUBLIC_URL=http://localhost:8088           # địa chỉ trình duyệt mở T7shop (MoMo đưa người mua về đây)
-MOMO_ENDPOINT=https://test-payment.momo.vn
-MOMO_PARTNER_CODE=MOMO                     # bộ key test công khai của MoMo
-MOMO_ACCESS_KEY=F8BBA842ECF85
-MOMO_SECRET_KEY=K951B6PE1waDMi640xX08PD3vg6EkVlz
+```
+Thông tin ngân hàng và SePay nằm trong `.env.secret` (KHÔNG commit, docker-compose đọc nếu có):
+```
+VIETQR_BANK=MBBank            # tên viết tắt hoặc mã BIN ngân hàng
+VIETQR_ACCOUNT_NO=...
+VIETQR_ACCOUNT_NAME=...
+SEPAY_API_TOKEN=...           # đọc được mọi giao dịch: giữ kín
+SEPAY_WEBHOOK_KEY=...         # API Key khi tạo webhook trên SePay
+PAYMENT_CODE_PREFIX=T7
 ```
 
 ## 11. Lệnh thường dùng
@@ -304,13 +315,13 @@ Sau khi sửa code trong `app/`: `docker compose up -d --build` (build lại ima
 3. **Auth & phân quyền:** đăng ký/đăng nhập 3 role, middleware `requireLogin` / `requireRole`, khóa tài khoản.
 4. **Seller:** tạo shop, CRUD sản phẩm, upload ảnh vào volume chung.
 5. **Buyer:** trang chủ, danh sách, tìm kiếm/lọc, chi tiết, giỏ hàng.
-6. **Đặt hàng & thanh toán:** checkout tách đơn theo shop, trừ tồn kho bằng transaction, COD + thanh toán (ban đầu giả lập, sau thay bằng MoMo test), lịch sử đơn, hủy đơn.
+6. **Đặt hàng & thanh toán:** checkout tách đơn theo shop, trừ tồn kho bằng transaction, COD + thanh toán (ban đầu giả lập, sau đó thử MoMo test, cuối cùng là chuyển khoản VietQR + SePay), lịch sử đơn, hủy đơn.
 7. **Seller xử lý đơn:** danh sách đơn của shop, cập nhật trạng thái.
-8. **Admin:** quản lý user, ẩn sản phẩm vi phạm, quản lý danh mục.
+8. **Admin:** quản lý user, ẩn sản phẩm vi phạm, quản lý danh mục, xác nhận hoàn tiền.
 9. **Kiểm thử & demo:** seed dữ liệu; demo cân bằng tải (tắt 1–2 web server), demo failover (tắt mongo1), kiểm tra dữ liệu vẫn còn và session vẫn giữ.
 
 ## 13. Ngoài phạm vi (giai đoạn sau)
-Vận chuyển / phí ship, khuyến mãi / mã giảm giá, chat, đánh giá sản phẩm, MoMo môi trường thật (production), thông báo email, đọc từ secondary, HTTPS.
+Vận chuyển / phí ship, khuyến mãi / mã giảm giá, chat, đánh giá sản phẩm, cổng ví điện tử (MoMo/ZaloPay merchant), hoàn tiền tự động, thông báo email, đọc từ secondary, HTTPS.
 
 ## 14. Quy ước code
 - JavaScript (CommonJS hoặc ESM, chọn một và thống nhất ở giai đoạn 2), async/await, không dùng callback lồng nhau.

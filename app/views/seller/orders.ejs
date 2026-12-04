@@ -15,7 +15,7 @@
             <td><%= o.buyer ? o.buyer.name : '' %><div class="small text-muted"><%= o.items.length %> sản phẩm</div></td>
             <td class="small"><%= formatDate(o.createdAt) %></td>
             <td class="text-end"><%= formatVND(o.totalAmount) %></td>
-            <td class="small"><%= o.paymentMethod === 'cod' ? 'COD' : 'MoMo' %> · <span class="<%= o.paymentStatus === 'paid' ? 'text-success' : 'text-muted' %>"><%= PAYMENT_STATUS[o.paymentStatus] %></span></td>
+            <td class="small"><%= o.paymentMethod === 'cod' ? 'COD' : 'Chuyển khoản' %> · <span class="<%= o.paymentStatus === 'paid' ? 'text-success' : 'text-muted' %>"><%= PAYMENT_STATUS[o.paymentStatus] %></span></td>
             <td><%- include('../_partials/order-status', { s: o.status }) %></td>
             <td class="text-end"><a href="/seller/orders/<%= o._id %>" class="btn btn-sm btn-outline-primary">Xử lý</a></td>
           </tr>

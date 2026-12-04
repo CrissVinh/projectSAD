@@ -28,13 +28,15 @@
       <div class="t7-box mb-3">
         <h2 class="h6"><span class="t7-step">2</span>Phương thức thanh toán</h2>
         <div class="form-check mb-2">
-          <input class="form-check-input" type="radio" name="paymentMethod" id="pm-cod" value="cod" <%= old.paymentMethod !== 'momo' ? 'checked' : '' %>>
+          <input class="form-check-input" type="radio" name="paymentMethod" id="pm-cod" value="cod" <%= old.paymentMethod !== 'vietqr' ? 'checked' : '' %>>
           <label class="form-check-label" for="pm-cod"><i class="bi bi-cash-coin me-1"></i>Thanh toán khi nhận hàng (COD)</label>
         </div>
+        <% if (vietqrEnabled) { %>
         <div class="form-check">
-          <input class="form-check-input" type="radio" name="paymentMethod" id="pm-momo" value="momo" <%= old.paymentMethod === 'momo' ? 'checked' : '' %>>
-          <label class="form-check-label" for="pm-momo"><span class="t7-momo-badge me-1">MoMo</span>Ví MoMo <small class="text-muted">(quét mã QR bằng app MoMo)</small></label>
+          <input class="form-check-input" type="radio" name="paymentMethod" id="pm-vietqr" value="vietqr" <%= old.paymentMethod === 'vietqr' ? 'checked' : '' %>>
+          <label class="form-check-label" for="pm-vietqr"><i class="bi bi-qr-code me-1"></i>Chuyển khoản ngân hàng (VietQR) <small class="text-muted">— quét mã bằng app ngân hàng, MoMo, ZaloPay…</small></label>
         </div>
+        <% } %>
       </div>
 
       <div class="t7-box">

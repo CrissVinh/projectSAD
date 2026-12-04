@@ -81,14 +81,27 @@ Cả hai cách đều tạo tài khoản mẫu (mục 3), 6 danh mục và 24 s�
 
 Bạn cũng có thể tự đăng ký tài khoản mới tại `/register`, chọn "Mua hàng" hoặc "Bán hàng". Tài khoản admin chỉ được tạo qua seed.
 
-**Thanh toán bằng ví MoMo (môi trường test, không trừ tiền thật):**
-1. Lúc đặt hàng, chọn **Ví MoMo**, rồi bấm **Thanh toán qua MoMo**. Trình duyệt chuyển sang trang MoMo có mã QR.
-2. Cài app **MoMo bản test (UAT)** lên điện thoại theo hướng dẫn tại [developers.momo.vn](https://developers.momo.vn) (mục hướng dẫn test), đăng nhập tài khoản test, rồi quét mã QR.
-3. Thanh toán xong, MoMo đưa bạn về T7shop và đơn chuyển sang "Đã thanh toán". Nếu chưa trả hoặc bấm hủy, đơn vẫn còn nút **Thanh toán ngay** để trả lại sau.
+**Thanh toán chuyển khoản (VietQR + SePay), tiền thật vào tài khoản ngân hàng của bạn:** xem mục 2.1. Chưa cấu hình thì lúc đặt hàng chỉ có COD.
 
-Chủ shop hủy một đơn đã thanh toán MoMo thì T7shop tự gọi MoMo hoàn tiền đơn đó.
+### 2.1 Bật thanh toán chuyển khoản VietQR (tùy chọn)
 
-> Nếu đổi `LB_PORT`, phải đổi `PUBLIC_URL` trong `.env` theo, vì MoMo dựa vào địa chỉ này để đưa người mua quay về.
+1. Đăng ký [SePay](https://my.sepay.vn), liên kết tài khoản ngân hàng nhận tiền.
+2. Trên SePay: **Cấu hình Công ty → Cấu hình chung → Cấu trúc mã thanh toán**, thêm tiền tố `T7`, hậu tố **Số nguyên**, độ dài 8–8.
+3. Tạo API Token: **Cấu hình Công ty → API Access → + Thêm API**.
+4. Tạo file cấu hình bí mật (file này **không** được commit):
+   ```bash
+   cp .env.secret.example .env.secret
+   ```
+   Điền `VIETQR_BANK`, `VIETQR_ACCOUNT_NO`, `VIETQR_ACCOUNT_NAME`, `SEPAY_API_TOKEN`.
+5. Chạy `docker compose up -d`. Lúc đặt hàng sẽ có thêm lựa chọn **Chuyển khoản ngân hàng (VietQR)**.
+
+Người mua quét mã bằng app ngân hàng (hoặc MoMo, ZaloPay). Trang thanh toán tự kiểm tra mỗi 5 giây: nhận đủ tiền thì đơn chuyển sang "Đã thanh toán". Chuyển thiếu thì trang báo số còn thiếu.
+
+Chủ shop hủy một đơn đã chuyển khoản thì đơn chuyển sang "Chờ hoàn tiền". Admin chuyển trả tiền bằng app ngân hàng, rồi bấm **Đã hoàn tiền** ở trang `/admin/refunds`.
+
+> **Webhook (tùy chọn, khi có domain thật hoặc ngrok):** đặt `SEPAY_WEBHOOK_KEY` trong `.env.secret` (ví dụ `openssl rand -hex 24`). Trên SePay, tạo webhook trỏ tới `https://<domain>/payment/sepay/webhook`, kiểu xác thực **API Key**, dán đúng key đó. Khi đó tiền về được xác nhận ngay, kể cả lúc người mua đã đóng trang.
+>
+> **Bảo mật:** `SEPAY_API_TOKEN` đọc được toàn bộ giao dịch của tài khoản ngân hàng. Không đưa nó vào `.env` hay commit lên GitHub.
 
 ## 4. Kiểm tra hệ thống đang chạy
 
@@ -171,7 +184,7 @@ docker compose start mongo1
 | Export dữ liệu hiện tại vào repo (để commit) | `bash database/export.sh` |
 | Vào MongoDB shell | `docker compose exec mongo1 mongosh t7shop` |
 | Xóa **toàn bộ** dữ liệu, ảnh và session | `docker compose down -v` |
-| Đổi cổng truy cập | Sửa `LB_PORT` và `PUBLIC_URL` trong `.env`, rồi chạy `docker compose up -d` |
+| Đổi cổng truy cập | Sửa `LB_PORT` trong `.env`, rồi chạy `docker compose up -d` |
 
 ## 7. Xử lý sự cố
 
@@ -212,6 +225,7 @@ Các web server và MongoDB chưa khởi động xong. Đợi `docker compose ps
 ├── docker-compose.yml        # 5 web + nginx + 3 mongo + mongo-init
 ├── .env                      # biến môi trường (đã có sẵn)
 ├── .env.example              # mẫu biến môi trường
+├── .env.secret.example       # mẫu thông tin ngân hàng + SePay (bản thật .env.secret không commit)
 ├── database/                 # dữ liệu export
 │   ├── dump/t7shop.archive.gz   # bản sao DB (mongodump)
 │   ├── uploads/              # ảnh sản phẩm
@@ -228,7 +242,7 @@ Các web server và MongoDB chưa khởi động xong. Đợi `docker compose ps
     ├── controllers/          # C: CONTROLLER, nhận request, gọi model, trả view
     │   └── buyer/  seller/  admin/  auth/
     ├── routes/               # ánh xạ URL tới controller
-    ├── core/                 # phụ trợ: config, middlewares, validators, utils, services (MoMo)
+    ├── core/                 # phụ trợ: config, middlewares, validators, utils, services (SePay)
     ├── database/seed.js      # dữ liệu mẫu
     ├── public/               # CSS, JS, ảnh tĩnh
     ├── app.js                # cấu hình Express
@@ -237,8 +251,8 @@ Các web server và MongoDB chưa khởi động xong. Đợi `docker compose ps
 
 ## 9. Chức năng
 
-**Người mua:** đăng ký và đăng nhập; tìm kiếm, lọc theo danh mục, sắp xếp; xem chi tiết sản phẩm; quản lý giỏ hàng; đặt hàng (giỏ có hàng của nhiều shop thì tự tách thành nhiều đơn); thanh toán COD hoặc ví MoMo (môi trường test); theo dõi và hủy đơn.
+**Người mua:** đăng ký và đăng nhập; tìm kiếm, lọc theo danh mục, sắp xếp; xem chi tiết sản phẩm; quản lý giỏ hàng; đặt hàng (giỏ có hàng của nhiều shop thì tự tách thành nhiều đơn); thanh toán COD hoặc chuyển khoản VietQR (SePay tự xác nhận); theo dõi và hủy đơn.
 
 **Chủ shop:** xem trang tổng quan (thống kê đơn, doanh thu); thêm, sửa, xóa sản phẩm và upload tối đa 5 ảnh mỗi sản phẩm; xử lý đơn theo thứ tự chờ xác nhận → đã xác nhận → đang giao → đã giao.
 
-**Admin:** khóa và mở khóa tài khoản; ẩn và hiện sản phẩm vi phạm; quản lý danh mục.
+**Admin:** khóa và mở khóa tài khoản; ẩn và hiện sản phẩm vi phạm; quản lý danh mục; xác nhận hoàn tiền cho đơn chuyển khoản bị hủy.

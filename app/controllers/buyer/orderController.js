@@ -1,4 +1,4 @@
-// CONTROLLER — Đặt hàng, thanh toán MoMo, đơn hàng của người mua
+// CONTROLLER — Đặt hàng, chuyển khoản VietQR, đơn hàng của người mua
 const Cart = require('../../models/Cart');
 const Order = require('../../models/Order');
 const { getErrors } = require('../../core/middlewares/validate');
@@ -47,61 +47,41 @@ exports.placeOrder = async (req, res) => {
   }
   await req.user.rememberShippingInfo(req.body);
 
-  if (req.body.paymentMethod === 'momo') return res.redirect(`/payment/${paymentGroup}`);
+  if (req.body.paymentMethod === 'vietqr') return res.redirect(`/payment/${paymentGroup}`);
   req.flash('success', 'Đặt hàng thành công! Bạn sẽ thanh toán khi nhận hàng.');
   res.redirect('/orders');
 };
 
-// ----- Thanh toán MoMo -----
+// ----- Chuyển khoản VietQR (SePay xác nhận) -----
 
 exports.showPayment = async (req, res) => {
-  const orders = await Order.findPayableGroup(req.user._id, req.params.groupId);
-  if (!orders.length) {
+  const info = await Order.bankTransferInfo(req.user._id, req.params.groupId);
+  if (!info) {
     req.flash('error', 'Không có đơn hàng nào cần thanh toán.');
     return res.redirect('/orders');
   }
-  res.render('buyer/payment', {
-    title: 'Thanh toán MoMo',
-    orders,
-    total: orders.reduce((s, o) => s + o.totalAmount, 0),
-    groupId: req.params.groupId,
-  });
+  res.render('buyer/payment', { title: 'Chuyển khoản', groupId: req.params.groupId, ...info });
 };
 
-// Tạo giao dịch MoMo rồi chuyển người mua sang trang thanh toán của MoMo
-exports.pay = async (req, res) => {
+// Trang chuyển khoản gọi định kỳ (JSON) để biết đã nhận tiền chưa
+exports.paymentStatus = async (req, res) => {
   try {
-    const payUrl = await Order.startMomoPayment(req.user._id, req.params.groupId);
-    return res.redirect(payUrl);
+    res.json(await Order.checkBankPayment(req.user._id, req.params.groupId));
   } catch (err) {
     if (!(err instanceof BusinessError)) throw err;
-    req.flash('error', err.message);
-    res.redirect(`/payment/${encodeURIComponent(req.params.groupId)}`);
+    res.status(404).json({ error: err.message });
   }
 };
 
-// MoMo chuyển người mua về đây sau khi thanh toán (hoặc bấm hủy)
-exports.momoReturn = async (req, res) => {
+// SePay báo có giao dịch. Phải trả {"success": true} thì SePay mới coi là đã nhận.
+exports.sepayWebhook = async (req, res) => {
   try {
-    const { paid, message } = await Order.confirmMomoPayment(req.query.orderId);
-    if (paid) req.flash('success', 'Thanh toán MoMo thành công. Cảm ơn bạn đã mua sắm tại T7shop!');
-    else req.flash('error', `Chưa thanh toán: ${(message || 'giao dịch chưa hoàn tất').replace(/\.+$/, '')}. Bạn có thể thanh toán lại trong đơn hàng.`);
+    await Order.handleSePayWebhook(req.get('authorization'), req.body);
   } catch (err) {
     if (!(err instanceof BusinessError)) throw err;
-    req.flash('error', err.message);
+    return res.status(401).json({ success: false, message: err.message });
   }
-  res.redirect('/orders');
-};
-
-// MoMo báo kết quả server-to-server. Luôn trả 204 để MoMo không gửi lại liên tục.
-exports.momoIpn = async (req, res) => {
-  try {
-    await Order.handleMomoIpn(req.body);
-  } catch (err) {
-    if (!(err instanceof BusinessError)) throw err;
-    console.warn('[momo-ipn]', err.message);
-  }
-  res.sendStatus(204);
+  res.json({ success: true });
 };
 
 // ----- Đơn hàng của tôi -----

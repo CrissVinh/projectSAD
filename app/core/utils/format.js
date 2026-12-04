@@ -11,8 +11,8 @@ const ORDER_STATUS = {
   cancelled: { label: 'Đã hủy', color: 'secondary' },
 };
 
-const PAYMENT_METHOD = { cod: 'Thanh toán khi nhận hàng (COD)', momo: 'Ví MoMo' };
-const PAYMENT_STATUS = { unpaid: 'Chưa thanh toán', paid: 'Đã thanh toán', refunded: 'Đã hoàn tiền' };
+const PAYMENT_METHOD = { cod: 'Thanh toán khi nhận hàng (COD)', vietqr: 'Chuyển khoản ngân hàng (VietQR)' };
+const PAYMENT_STATUS = { unpaid: 'Chưa thanh toán', paid: 'Đã thanh toán', refund_pending: 'Chờ hoàn tiền', refunded: 'Đã hoàn tiền' };
 const ROLE_LABEL = { buyer: 'Người mua', seller: 'Chủ shop', admin: 'Admin' };
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

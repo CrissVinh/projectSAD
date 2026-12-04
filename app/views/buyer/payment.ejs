@@ -1,25 +1,41 @@
 <div class="row justify-content-center">
-  <div class="col-lg-6">
-    <div class="t7-box">
-      <div class="d-flex justify-content-between align-items-center">
-        <h1 class="h4 mb-0"><span class="t7-momo-badge me-2">MoMo</span>Thanh toán bằng ví MoMo</h1>
-        <span class="badge text-bg-warning">Môi trường test</span>
+  <div class="col-lg-9">
+    <div class="t7-box" id="bank-transfer" data-status-url="/payment/<%= groupId %>/status" data-auto-check="<%= autoCheck ? '1' : '' %>" data-received="<%= received %>">
+      <h1 class="h4 mb-1"><i class="bi bi-qr-code me-2"></i>Chuyển khoản để thanh toán</h1>
+      <p class="small text-muted mb-3">Quét mã bằng app ngân hàng bất kỳ (hoặc MoMo, ZaloPay). Số tiền và nội dung đã điền sẵn — <strong>giữ nguyên nội dung chuyển khoản</strong> để hệ thống nhận diện đơn.</p>
+
+      <div class="row g-4 align-items-start">
+        <div class="col-md-5 text-center">
+          <img class="t7-qr" src="<%= qrUrl %>" alt="Mã VietQR chuyển <%= formatVND(remaining || total) %> với nội dung <%= paymentCode %>">
+          <div id="pay-state" class="mt-3">
+            <% if (autoCheck) { %>
+              <div class="text-muted small"><span class="spinner-border spinner-border-sm me-1"></span>Đang chờ nhận tiền… trang tự cập nhật.</div>
+            <% } else { %>
+              <div class="text-muted small">Đơn sẽ được xác nhận khi hệ thống nhận được tiền.</div>
+            <% } %>
+          </div>
+        </div>
+        <div class="col-md-7">
+          <div class="border rounded p-3 mb-3">
+            <div class="t7-copy-row"><span class="text-muted small">Ngân hàng</span><span class="value"><%= bank %></span></div>
+            <div class="t7-copy-row"><span class="text-muted small">Số tài khoản</span><span><span class="value"><%= accountNo %></span> <button type="button" class="btn btn-sm btn-link p-0 ms-1" data-copy="<%= accountNo %>" title="Sao chép"><i class="bi bi-copy"></i></button></span></div>
+            <% if (accountName) { %><div class="t7-copy-row"><span class="text-muted small">Chủ tài khoản</span><span class="value"><%= accountName %></span></div><% } %>
+            <div class="t7-copy-row"><span class="text-muted small">Số tiền</span><span><span class="value text-danger"><%= formatVND(remaining || total) %></span> <button type="button" class="btn btn-sm btn-link p-0 ms-1" data-copy="<%= remaining || total %>" title="Sao chép"><i class="bi bi-copy"></i></button></span></div>
+            <div class="t7-copy-row"><span class="text-muted small">Nội dung</span><span><span class="value"><%= paymentCode %></span> <button type="button" class="btn btn-sm btn-link p-0 ms-1" data-copy="<%= paymentCode %>" title="Sao chép"><i class="bi bi-copy"></i></button></span></div>
+          </div>
+          <% if (received > 0) { %>
+            <div class="alert alert-warning small py-2">Đã nhận <strong><%= formatVND(received) %></strong>, còn thiếu <strong><%= formatVND(remaining) %></strong>. Vui lòng chuyển thêm phần còn thiếu với cùng nội dung.</div>
+          <% } %>
+          <div class="border rounded p-2 small">
+            <% orders.forEach(o => { %>
+              <div class="d-flex justify-content-between"><span><%= o.code %> · <%= o.shop.name %></span><span><%= formatVND(o.totalAmount) %></span></div>
+            <% }) %>
+            <hr class="my-2">
+            <div class="d-flex justify-content-between fw-bold"><span>Tổng cộng</span><span class="text-danger"><%= formatVND(total) %></span></div>
+          </div>
+          <a href="/orders" class="btn btn-link px-0 mt-2">Để sau — xem đơn hàng</a>
+        </div>
       </div>
-      <p class="small text-muted mt-2 mb-3">
-        Bấm nút bên dưới để chuyển sang trang thanh toán của MoMo, sau đó mở app <strong>MoMo bản test (UAT)</strong> và quét mã QR.
-        Thanh toán xong, MoMo tự đưa bạn quay lại T7shop. Đây là môi trường thử nghiệm, không trừ tiền thật.
-      </p>
-      <div class="border rounded p-2 mb-3 small">
-        <% orders.forEach(o => { %>
-          <div class="d-flex justify-content-between"><span><%= o.code %> · <%= o.shop.name %></span><span><%= formatVND(o.totalAmount) %></span></div>
-        <% }) %>
-        <hr class="my-2">
-        <div class="d-flex justify-content-between fw-bold"><span>Số tiền thanh toán</span><span class="text-danger"><%= formatVND(total) %></span></div>
-      </div>
-      <form action="/payment/<%= groupId %>" method="post">
-        <button class="btn btn-momo w-100 rounded-pill">Thanh toán <%= formatVND(total) %> qua MoMo</button>
-      </form>
-      <a href="/orders" class="btn btn-link w-100 mt-2">Để sau — xem đơn hàng</a>
     </div>
   </div>
 </div>

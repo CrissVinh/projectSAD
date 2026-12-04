@@ -41,7 +41,7 @@ const checkout = [
   body('phone').trim().matches(PHONE_RE).withMessage('Số điện thoại không hợp lệ.'),
   body('address').trim().notEmpty().withMessage('Vui lòng nhập địa chỉ giao hàng.').isLength({ max: 300 }),
   body('note').trim().isLength({ max: 500 }).withMessage('Ghi chú tối đa 500 ký tự.'),
-  body('paymentMethod').isIn(['cod', 'momo']).withMessage('Vui lòng chọn phương thức thanh toán.'),
+  body('paymentMethod').isIn(['cod', 'vietqr']).withMessage('Vui lòng chọn phương thức thanh toán.'),
 ];
 
 const category = [

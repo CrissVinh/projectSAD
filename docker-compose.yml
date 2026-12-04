@@ -6,7 +6,10 @@ x-web: &web
   image: t7shop-web:latest
   pull_policy: never
   restart: unless-stopped
-  env_file: .env
+  env_file:
+    - .env
+    - path: .env.secret             # ngân hàng + SePay, không commit; thiếu file vẫn chạy
+      required: false
   volumes:
     - uploads:/app/uploads          # ảnh sản phẩm dùng chung cho cả 5 server
   depends_on:
